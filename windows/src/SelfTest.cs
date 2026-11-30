@@ -598,7 +598,7 @@ namespace FastAgent
                 "ignore https");
             Require(
                 !LauncherAuthURL.TryParse(
-                    "rivo-launcher://auth?key=short",
+                    "rivo-launcher://auth?key=ab",
                     out key,
                     out origin),
                 "reject short");
