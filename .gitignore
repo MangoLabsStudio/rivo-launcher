@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.log
+macos/.build/
+macos/.swift-overlay/
+macos/dist/
+windows/dist/
+windows/obj/
+windows/.verify/
+*.app
+*.exe
+*.dll
+*.pdb
+*.zip

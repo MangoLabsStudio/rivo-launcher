@@ -1,0 +1,16 @@
+dist/
+obj/
+.verify/
+agent-runtime/node_modules/
+agent-runtime/dist/
+analysis/
+*.zip
+*.exe
+*.dll
+*.pdb
+*.user
+*.suo
+*.log
+.DS_Store
+Thumbs.db
+

@@ -1,0 +1,6 @@
+.build/
+.swift-overlay/
+dist/
+*.app
+self-test.log
+setup-self-test.log

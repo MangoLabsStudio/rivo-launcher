@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rivo Launcher 快速上手</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2823;
+      --muted: #67716b;
+      --paper: #f6f4ed;
+      --surface: #fffffc;
+      --line: #e0dcd1;
+      --accent: #ff6949;
+      --green: #17342b;
+      --green-soft: #ebf7f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 90% 3%, rgba(255, 151, 105, .16), transparent 28rem),
+        var(--paper);
+      font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      line-height: 1.65;
+    }
+    main { width: min(860px, calc(100% - 40px)); margin: 48px auto 72px; }
+    .eyebrow {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+    h1 { margin: 8px 0 12px; font-size: clamp(34px, 6vw, 58px); line-height: 1.08; letter-spacing: -.045em; }
+    .lead { max-width: 690px; margin: 0 0 30px; color: var(--muted); font-size: 17px; }
+    .notice {
+      padding: 16px 20px;
+      border: 1px solid #f1ddb3;
+      border-radius: 16px;
+      background: #fcf4e2;
+      color: #8d5d1e;
+      font-weight: 700;
+    }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 20px 0; }
+    .card {
+      min-height: 190px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--surface);
+      box-shadow: 0 14px 40px rgba(46, 57, 50, .06);
+    }
+    .number {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border-radius: 50%;
+      color: white;
+      background: var(--accent);
+      font-weight: 800;
+    }
+    h2 { margin: 16px 0 8px; font-size: 18px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0; }
+    a.button {
+      display: inline-flex;
+      min-height: 50px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 22px;
+      border-radius: 14px;
+      color: white;
+      background: var(--accent);
+      font-weight: 800;
+      text-decoration: none;
+    }
+    a.button.secondary {
+      color: var(--ink);
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .after {
+      margin-top: 28px;
+      padding: 24px;
+      border-radius: 20px;
+      color: white;
+      background: var(--green);
+    }
+    .after h2 { margin-top: 0; }
+    .after p { margin-bottom: 0; color: #bed0c7; }
+    code { padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.12); }
+    @media (max-width: 720px) {
+      main { margin-top: 28px; }
+      .grid { grid-template-columns: 1fr; }
+      .card { min-height: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="eyebrow">RIVO 新手说明</div>
+    <h1>三步开始使用<br>Rivo Launcher</h1>
+    <p class="lead">先双击 Rivo Launcher Setup.exe 完成一键安装。打开启动器后会用系统浏览器登录 rivoapi.ai。登录完成后站点自动创建密钥，启动器一次接入官方 ChatGPT 和 Claude Code。不用粘贴 Key，也不用配置两次。</p>
+    <div class="notice">安装和写入配置本身不调用模型。实际任务按 Rivo 控制台的价格计费。新账号默认有体验余额。</div>
+    <section class="grid">
+      <article class="card">
+        <div class="number">1</div>
+        <h2>安装启动器</h2>
+        <p>双击 Rivo Launcher Setup.exe。安装完成后会自动打开启动器，并弹出系统浏览器。</p>
+      </article>
+      <article class="card">
+        <div class="number">2</div>
+        <h2>在浏览器里登录 Rivo</h2>
+        <p>Google 和邮箱都在系统浏览器里完成。登录后站点会自动创建密钥，并通过 rivo-launcher:// 交回启动器。</p>
+      </article>
+      <article class="card">
+        <div class="number">3</div>
+        <h2>自动接入官方应用</h2>
+        <p>启动器验证密钥后一次写入 ChatGPT 和 Claude Code。配置完成后从开始菜单打开 ChatGPT，选择 Codex。</p>
+      </article>
+    </section>
+    <div class="actions">
+      <a class="button" href="https://rivoapi.ai/sign-in?from=launcher" target="_blank" rel="noopener">打开 Rivo 登录页</a>
+      <a class="button secondary" href="https://rivoapi.ai/overview" target="_blank" rel="noopener">打开 Rivo 控制台</a>
+    </div>
+    <section class="after">
+      <h2>安装完成后怎么启动？</h2>
+      <p>桌面会提供「Rivo Launcher」「ChatGPT」「Claude Code」三个快捷方式。打开 ChatGPT 选 Codex，或打开 Claude Code，用的是同一把登录后创建的钥匙。</p>
+      <p style="margin-top:14px">如需卸载启动器，可点击左下角“卸载启动器”，或从 Windows“设置 → 应用”卸载。彻底卸载会清除启动器程序、Key、设置、缓存和启动器快捷方式；ChatGPT、Claude Code 及其桌面快捷方式和配置文件都会保留。</p>
+    </section>
+  </main>
+</body>
+</html>
+
