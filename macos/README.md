@@ -40,7 +40,7 @@ CLT 6.1.2 同时带了 `module.modulemap` 和 `bridging.modulemap`，都会定�
 
 产物位于 `dist/`：
 
-- `Rivo Launcher.app`
+- `Rivo Launcher.app`（Universal：`arm64` + `x86_64`）
 - `Rivo-Launcher-1.0.0-macOS.zip`
 - `self-test.log`
 

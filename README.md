@@ -19,25 +19,32 @@
 - `macos/` — SwiftUI `.app`，`./build.sh`
 - `windows/` — WinForms / .NET Framework 4.8，`build.ps1 -Package`
 
-## 构建
+## 发布包
 
-macOS 14+：
+打 `v*` tag 后，GitHub Actions 会同时编 macOS 和 Windows，并挂到同一个 Release。
+
+- macOS：一个 Universal zip，里面同时有 `arm64` 和 `x86_64`。Apple Silicon 和 Intel 都用这一份。
+- Windows：一个 AnyCPU 安装包。x64 原生跑；ARM64 的 Windows 11 走 64 位兼容。ChatGPT 桌面版本身只要 64 位系统，所以不单独发 32 位 x86 包。
+
+本机构造：
 
 ```bash
 cd macos
 ./build.sh
 ```
 
-产物：`macos/dist/Rivo Launcher.app` 和 `macos/dist/Rivo-Launcher-1.0.0-macOS.zip`。当前包是 ad-hoc 签名。
-
-Windows 10/11 64 位（需要本机已有的 .NET Framework 4.8）：
-
 ```powershell
 cd windows
 powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 ```
 
-产物：`windows/dist/Rivo Launcher Setup.exe` 和 `windows/dist/Rivo Launcher.exe`。
+产物：
+
+- `macos/dist/Rivo-Launcher-1.0.0-macOS.zip`
+- `windows/dist/Rivo Launcher Setup.exe`
+- `windows/dist/Rivo-Launcher-1.0.0-Windows.zip`
+
+当前 macOS 包是 ad-hoc 签名。正式分发还需要 Developer ID 公证。
 
 ## 使用边界
 

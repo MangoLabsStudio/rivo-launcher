@@ -39,11 +39,13 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 产物位于 `dist/`：
 
-- `Rivo Launcher Setup.exe`：发给小白用户的一键安装程序。
+- `Rivo Launcher Setup.exe`：发给小白用户的一键安装程序。AnyCPU，覆盖 64 位 x64 和 ARM64 Windows。
 - `Rivo Launcher.exe`：可直接双击运行。
 - `Rivo-Launcher-1.0.0-Windows.zip`：发给用户的完整压缩包。
 - `self-test.log`：构建自检结果。
 - `setup-self-test.log`：安装程序自检结果。
+
+GitHub tag `v*` 时，Windows 包由 `windows-2022` runner 编出来，和 macOS Universal zip 挂在同一个 Release。
 
 单独跑自检：
 

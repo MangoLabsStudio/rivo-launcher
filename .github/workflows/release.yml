@@ -1,0 +1,71 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach builds to"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal macOS zip
+        run: ./build.sh
+        working-directory: macos
+      - name: Upload macOS zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: macos/dist/Rivo-Launcher-1.0.0-macOS.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows zip
+        shell: powershell
+        working-directory: windows
+        run: powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
+      - name: Upload Windows zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            windows/dist/Rivo-Launcher-1.0.0-Windows.zip
+            windows/dist/Rivo Launcher Setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Attach to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -R artifacts
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Rivo Launcher ${TAG#v}" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            artifacts/macos/Rivo-Launcher-1.0.0-macOS.zip \
+            artifacts/windows/Rivo-Launcher-1.0.0-Windows.zip \
+            "artifacts/windows/Rivo Launcher Setup.exe" \
+            --clobber

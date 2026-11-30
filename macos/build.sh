@@ -10,9 +10,13 @@ APP="$DIST/Rivo Launcher.app"
 MACOS="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
 BIN="$DIST/ErisedAILauncher"
+ARCHS="${ARCHS:-arm64 x86_64}"
 
 mkdir -p "$DIST"
-rm -rf "$APP" "$BIN" "$DIST/Erised AI Launcher.app" "$DIST/Erised-AI-Launcher-1.0.0-macOS.zip"
+rm -rf "$APP" "$BIN" "$DIST/Erised AI Launcher.app" \
+  "$DIST/ErisedAILauncher-arm64" "$DIST/ErisedAILauncher-x86_64" \
+  "$DIST/Erised-AI-Launcher-1.0.0-macOS.zip" \
+  "$DIST/Rivo-Launcher-1.0.0-macOS.zip"
 
 # Command Line Tools on this machine cannot compile Package.swift
 # (PackageDescription linker mismatch). Compile the SwiftUI app with swiftc.
@@ -32,18 +36,38 @@ if [[ -f "$SWIFT_INCLUDE/module.modulemap" && -f "$SWIFT_INCLUDE/bridging.module
   RESOURCE_DIR="$OVERLAY/usr/lib/swift"
 fi
 
-swiftc -parse-as-library -whole-module-optimization -Onone -swift-version 5 \
-  -sdk "$SDK" \
-  -target arm64-apple-macosx14.0 \
-  -resource-dir "$RESOURCE_DIR" \
-  -module-name ErisedAILauncher \
-  -framework SwiftUI \
-  -framework AppKit \
-  -framework Security \
-  -framework CryptoKit \
-  -lsqlite3 \
-  -o "$BIN" \
-  Sources/ErisedAILauncher/*.swift
+compile_arch() {
+  local arch="$1"
+  local out="$2"
+  swiftc -parse-as-library -whole-module-optimization -Onone -swift-version 5 \
+    -sdk "$SDK" \
+    -target "${arch}-apple-macosx14.0" \
+    -resource-dir "$RESOURCE_DIR" \
+    -module-name ErisedAILauncher \
+    -framework SwiftUI \
+    -framework AppKit \
+    -framework Security \
+    -framework CryptoKit \
+    -lsqlite3 \
+    -o "$out" \
+    Sources/ErisedAILauncher/*.swift
+}
+
+SLICES=()
+for arch in $ARCHS; do
+  slice="$DIST/ErisedAILauncher-$arch"
+  echo "COMPILE $arch"
+  compile_arch "$arch" "$slice"
+  SLICES+=("$slice")
+done
+
+if [[ ${#SLICES[@]} -eq 1 ]]; then
+  cp "${SLICES[0]}" "$BIN"
+else
+  lipo -create "${SLICES[@]}" -o "$BIN"
+fi
+lipo -info "$BIN"
+rm -f "${SLICES[@]}"
 
 mkdir -p "$MACOS" "$RES"
 cp "$BIN" "$MACOS/ErisedAILauncher"
@@ -75,3 +99,4 @@ ditto -c -k --keepParent "$APP" "$DIST/Rivo-Launcher-1.0.0-macOS.zip"
 echo "APP $APP"
 echo "ZIP $DIST/Rivo-Launcher-1.0.0-macOS.zip"
 echo "SELFTEST $SELF_TEST_LOG"
+echo "ARCH $(lipo -info "$MACOS/ErisedAILauncher")"
