@@ -64,8 +64,9 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "Rivo Launcher ${TAG#v}" --generate-notes
           fi
+          cp "artifacts/windows/Rivo Launcher Setup.exe" artifacts/windows/Rivo-Launcher-Setup.exe
           gh release upload "$TAG" \
             artifacts/macos/Rivo-Launcher-1.0.0-macOS.zip \
             artifacts/windows/Rivo-Launcher-1.0.0-Windows.zip \
-            "artifacts/windows/Rivo Launcher Setup.exe" \
+            artifacts/windows/Rivo-Launcher-Setup.exe \
             --clobber
