@@ -154,7 +154,7 @@ namespace FastAgent
         {
             if (request.InstallChatGpt)
             {
-                RunChatGptInstall(tools);
+                RunChatGptInstall(tools, true);
             }
             else
             {
@@ -163,7 +163,7 @@ namespace FastAgent
 
             if (request.InstallClaudeCode)
             {
-                RunClaudeInstall(temporaryRoot, tools);
+                RunClaudeInstall(temporaryRoot, tools, true);
             }
             else
             {
@@ -414,12 +414,12 @@ namespace FastAgent
             }
             if (task == "prepare_chatgpt")
             {
-                RunChatGptInstall(tools);
+                RunChatGptInstall(tools, false);
                 return;
             }
             if (task == "prepare_claude")
             {
-                RunClaudeInstall(temporaryRoot, tools);
+                RunClaudeInstall(temporaryRoot, tools, false);
                 return;
             }
             if (task == "apply_connection")
@@ -922,10 +922,22 @@ namespace FastAgent
                 new UTF8Encoding(false));
         }
 
-        private void RunChatGptInstall(InstalledTools tools)
+        private void RunChatGptInstall(
+            InstalledTools tools,
+            bool updateExisting)
         {
             activeStep = "chatgpt";
             ChatGptAppInfo installed = ChatGptApp.Detect();
+            if (installed.IsInstalled && !updateExisting)
+            {
+                Log("已检测到 ChatGPT 桌面版，保留当前版本并继续配置。");
+                ReportStep(
+                    "chatgpt",
+                    StepState.Completed,
+                    "已检测到 ChatGPT 桌面版",
+                    38);
+                return;
+            }
             ReportStep(
                 "chatgpt",
                 StepState.Running,
@@ -1129,9 +1141,31 @@ namespace FastAgent
             return false;
         }
 
-        private void RunClaudeInstall(string temporaryRoot, InstalledTools tools)
+        private void RunClaudeInstall(
+            string temporaryRoot,
+            InstalledTools tools,
+            bool updateExisting)
         {
             activeStep = "claude";
+            if (!updateExisting)
+            {
+                string existingPath = ResolveClaudePath();
+                string existingVersion = ReadVersion(existingPath);
+                if (!String.IsNullOrWhiteSpace(existingPath) &&
+                    !String.IsNullOrWhiteSpace(existingVersion))
+                {
+                    EnsureLocalBinOnPath();
+                    Log(
+                        "已检测到 Claude Code " + existingVersion +
+                        "，保留当前版本并继续配置。");
+                    ReportStep(
+                        "claude",
+                        StepState.Completed,
+                        "已检测到 Claude Code",
+                        62);
+                    return;
+                }
+            }
             if (TryInstallClaudeWithWinget())
             {
                 return;
