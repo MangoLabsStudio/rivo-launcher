@@ -246,8 +246,18 @@ namespace FastAgent
             pasteToggle.Text = showingPaste ? "收起手动粘贴" : "已有 Key，手动粘贴";
             if (showingPaste)
             {
+                loginActivity.State = StepState.Pending;
+                loginActivity.Title = "使用已有 Key";
+                loginActivity.Detail = "填写中转站 URL 和 Key，然后点击“下一步”。";
                 keyInput.Focus();
             }
+            else
+            {
+                loginActivity.State = StepState.Running;
+                loginActivity.Title = "等待浏览器登录";
+                loginActivity.Detail = "登录完成后会自动回到启动器并继续。";
+            }
+            loginActivity.Invalidate();
         }
 
         private void HandleIncomingUrl(string url)
