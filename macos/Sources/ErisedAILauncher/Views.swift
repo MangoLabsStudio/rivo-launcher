@@ -396,10 +396,10 @@ final class Session: ObservableObject {
                     self.configured = true
                     if tools.warnings.isEmpty {
                         self.status = self.officialBundleSelected
-                            ? "接入完成。打开 ChatGPT 或 Claude 即可切换。"
-                            : "接入完成。\(tools.connectionLabel ?? "") 现在可以打开客户端。"
+                            ? "接入完成，桌面入口已创建。打开 ChatGPT 或 Claude 即可使用。"
+                            : "接入完成，桌面入口已创建。\(tools.connectionLabel ?? "") 现在可以打开客户端。"
                     } else {
-                        self.status = "接入完成。\(tools.connectionLabel ?? "")（\(tools.warnings[0])）"
+                        self.status = "接入完成，桌面入口已创建。\(tools.connectionLabel ?? "")（\(tools.warnings[0])）"
                     }
                     self.errorMessage = nil
                 }
@@ -596,6 +596,9 @@ struct ConfigureView: View {
                 title: "选择客户端",
                 subtitle: configureSubtitle
             )
+            if !session.busy && !session.selectedMatchesConfigured {
+                InstallGuideCard()
+            }
             LazyVGrid(
                 columns: [
                     GridItem(.flexible(), spacing: 12),
@@ -672,6 +675,45 @@ struct ConfigureView: View {
             }
         }
         .padding(32)
+    }
+}
+
+struct InstallGuideCard: View {
+    private let rows: [(String, String)] = [
+        ("wifi", "保持网络连接。首次安装可能需要下载数百 MB，通常需要 3–10 分钟。"),
+        ("lock.shield", "会先备份并清理旧鉴权；对话、项目、工作区、MCP 和普通设置都会保留。"),
+        ("shippingbox", "自动安装：ChatGPT、Claude Desktop、Claude Code。"),
+        ("slider.horizontal.3", "Cursor、Gemini CLI、Cline 只写入已有客户端的配置，不会安装应用或扩展。")
+    ]
+
+    var body: some View {
+        FieldCard {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    Text("安装前请确认")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Spacer()
+                    Text("通常 3–10 分钟")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                }
+                ForEach(rows.indices, id: \.self) { index in
+                    HStack(alignment: .top, spacing: 9) {
+                        Image(systemName: rows[index].0)
+                            .frame(width: 18)
+                            .foregroundStyle(Palette.accent)
+                        Text(rows[index].1)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Text("安装期间请勿关闭窗口或重复点击“一键接入”。")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+            }
+        }
     }
 }
 

@@ -47,7 +47,7 @@ namespace FastAgent
             this.launcherCredentials = launcherCredentials;
             this.autoOnboard = autoOnboard;
             Text = "接入官方应用";
-            ClientSize = new Size(820, 620);
+            ClientSize = new Size(820, 680);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.None;
             BackColor = AppTheme.Canvas;
@@ -63,7 +63,7 @@ namespace FastAgent
                 activityRow.Tick();
                 RenderActivityStatus();
             };
-            UiScale.Apply(this, 820, 620);
+            UiScale.Apply(this, 820, 680);
             Shown += delegate
             {
                 if (autoOnboard && !autoStarted)
@@ -105,7 +105,7 @@ namespace FastAgent
             Controls.Add(subtitle);
 
             CardPanel card = new CardPanel();
-            card.SetBounds(36, 156, 748, 250);
+            card.SetBounds(36, 156, 748, 288);
             Controls.Add(card);
 
             Label toolsLabel = AppTheme.Label(
@@ -142,25 +142,36 @@ namespace FastAgent
             claudeOption.SetBounds(386, 90, 338, 72);
             card.Controls.Add(claudeOption);
 
-            Label keyHint = AppTheme.Label(
-                "密钥已由 Rivo 站点创建。打开 ChatGPT 或 Claude Code 即可切换。",
+            Label guideTitle = AppTheme.Label(
+                "开始前请注意 · Key 已由 Rivo 自动准备好",
+                10.9f,
+                FontStyle.Bold,
+                AppTheme.Ink);
+            guideTitle.BackColor = AppTheme.Surface;
+            guideTitle.SetBounds(24, 174, 700, 22);
+            card.Controls.Add(guideTitle);
+
+            Label guide = AppTheme.Label(
+                "1. 请保持联网。首次安装通常需要 3–10 分钟，不要关闭窗口或重复点击。\n" +
+                "2. 会自动备份并清理旧登录，不会删除对话、项目或工作区。\n" +
+                "3. 完成后桌面会出现 ChatGPT 和 Claude Code 快捷方式。",
                 10.8f,
                 FontStyle.Regular,
                 AppTheme.Muted);
-            keyHint.BackColor = AppTheme.Surface;
-            keyHint.SetBounds(24, 180, 700, 40);
-            card.Controls.Add(keyHint);
+            guide.BackColor = AppTheme.Surface;
+            guide.SetBounds(24, 200, 700, 78);
+            card.Controls.Add(guide);
 
             activityRow = new ProgressTaskRow();
             activityRow.Name = "ActivityRow";
-            activityRow.SetBounds(36, 410, 748, 64);
+            activityRow.SetBounds(36, 452, 748, 64);
             activityRow.Title = "等待开始";
-            activityRow.Detail = "登录后点击下方按钮，由 Codex CLI 自动完成安装与配置。";
+            activityRow.Detail = "点击下方按钮后，Codex CLI 会自动下载、安装并完成配置。";
             activityRow.State = StepState.Pending;
             Controls.Add(activityRow);
 
             progressBar = new ProgressBarThin();
-            progressBar.SetBounds(36, 482, 748, 10);
+            progressBar.SetBounds(36, 526, 748, 10);
             progressBar.Value = 0;
             Controls.Add(progressBar);
 
@@ -171,13 +182,13 @@ namespace FastAgent
                 10.8f,
                 FontStyle.Bold,
                 AppTheme.Muted);
-            status.SetBounds(36, 500, 748, 48);
+            status.SetBounds(36, 542, 748, 48);
             status.AutoEllipsis = true;
             Controls.Add(status);
 
             configureButton = new AccentButton();
             configureButton.Text = "一键接入 ChatGPT 和 Claude Code";
-            configureButton.SetBounds(248, 558, 536, 48);
+            configureButton.SetBounds(248, 602, 536, 48);
             configureButton.Click += delegate { StartConfiguration(); };
             Controls.Add(configureButton);
             AcceptButton = configureButton;
@@ -185,7 +196,7 @@ namespace FastAgent
             deleteButton = new OutlineButton();
             deleteButton.Name = "DeleteLauncherButton";
             deleteButton.Text = "一键删除启动器";
-            deleteButton.SetBounds(36, 558, 196, 48);
+            deleteButton.SetBounds(36, 602, 196, 48);
             deleteButton.Click += delegate { OpenUninstaller(); };
             Controls.Add(deleteButton);
 
@@ -353,7 +364,7 @@ namespace FastAgent
                                     : "Claude Code";
                         status.Text =
                             "配置完成。" + configuredClients +
-                            " 已使用登录后创建的 Key · 总耗时 " +
+                            " 桌面快捷方式已创建 · 总耗时 " +
                             FormatElapsed(DateTime.Now - activityStartedAt);
                         configureButton.Text = "配置完成";
                         SetBusy(false);
