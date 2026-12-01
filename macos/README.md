@@ -9,7 +9,7 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。登录后站点把钥匙交回 `rivo-launcher://auth`，自动创建（或复用）名为 `Rivo Launcher` 的密钥，读取 `https://api.rivoapi.ai/v1/models`，并一次接入官方 ChatGPT 和 Claude。不用粘贴，也不用再点一次配置。
 2. 已有 Key 仍可在登录页展开手动粘贴后点下一步。验证时读取 `/v1/models`，不用填模型。目录里有的模型这把 Key 都能打。
-3. 官方 ChatGPT 和 Claude Desktop 一次写入。打开 ChatGPT 或打开 Claude 就是切换。Claude Code、Cursor、Gemini CLI、Cline 仍可单独选。站点也可以用 `rivo-launcher://auth?key=` 回跳，回跳后同样自动配置。
+3. 官方 ChatGPT 和 Claude Desktop 一次安装并写入配置。打开 ChatGPT 或打开 Claude 就是切换。Claude Code、Cursor、Gemini CLI、Cline 仍可单独选。站点也可以用 `rivo-launcher://auth?key=` 回跳，回跳后同样自动配置。
 4. 手动选其他客户端时，点“一键配置”。启动器准备官方 Codex CLI，由 Codex CLI 完成扫描、备份、旧鉴权清理、客户端安装更新、配置写入和桌面入口。
 5. Codex CLI 失败时回退到确定性安装与清理流程。
 6. 两个主界面都提供“一键删除启动器”。
@@ -20,7 +20,7 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 - Key：钥匙串 `ai.rivo.launcher`，由 `/bin/bash` helper 读取。
 - ChatGPT：优先 `https://api.erisedai.com/launcher/macos` 的 darwin zip，官方 `persistent.oaistatic.com` 仅作备用；优先 `/Applications`，失败则 `~/Applications`。写入 `~/.codex/config.toml`，官方 ChatGPT.app 的 Codex 模式会读这份配置。
-- Claude Desktop：检测 `/Applications/Claude.app` 或 `~/Applications/Claude.app`，不自动下载。写入 `~/Library/Application Support/Claude-3p/configLibrary` 的 Rivo gateway 配置，并保留一份 Anthropic 官方 profile，便于在 Claude.app 里切回去。
+- Claude Desktop：缺失时从 Anthropic 官方 `downloads.claude.ai` DMG 安装到 `/Applications/Claude.app`，无权限时回退到 `~/Applications/Claude.app`。写入 `~/Library/Application Support/Claude-3p/configLibrary` 的 Rivo gateway 配置，并保留一份 Anthropic 官方 profile，便于在 Claude.app 里切回去。
 - Claude Code：优先启动器镜像的 darwin-arm64 二进制，安装到 `~/.local/bin/claude`；`downloads.claude.ai` 仅作备用。
 - Codex CLI：优先启动器镜像的官方 `codex-package` 0.170.0，隔离安装在 Application Support，包含 `codex` 和 `codex-code-mode-host`；GitHub / `releases.openai.com` 仅作备用。
 - 从零安装不需要 VPN。模型调用走 `api.rivoapi.ai`。安装包镜像仍在 `api.erisedai.com/launcher/macos`。

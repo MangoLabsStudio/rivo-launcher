@@ -87,7 +87,9 @@ final class InstallerService {
             if ClaudeDesktopApp.detect().isInstalled {
                 reportStep("claude-desktop", .completed, "已检测到 Claude Desktop", 58)
             } else {
-                reportStep("claude-desktop", .skipped, "尚未安装 Claude Desktop，配置仍会写入", 58)
+                reportStep("claude-desktop", .running, "正在下载并安装 Claude Desktop", 58)
+                _ = try ClaudeDesktopApp.installOrUpdate(log: { self.log($0) })
+                reportStep("claude-desktop", .completed, "Claude Desktop 已安装", 60)
             }
         }
         if request.installCline {
@@ -128,7 +130,7 @@ final class InstallerService {
                 clientTokenHelperPath: AppPaths.clientHelper,
                 temporaryRoot: temporaryRoot,
                 log: { self.log($0) },
-                activity: { self.reportStep("config", .running, $0, 40) }
+                activity: { self.reportStep("config", .running, $0, $1) }
             )
             codexCompleted = onboarding.success
             log("Codex CLI 接入完成：\(onboarding.summary)")
@@ -157,6 +159,11 @@ final class InstallerService {
                 tools.claudeVersion = ClaudeCode.version(at: path)
                 reportStep("claude", .completed, "Claude Code 已就绪", 70)
             }
+        }
+        if request.installClaudeDesktop && !ClaudeDesktopApp.detect().isInstalled {
+            reportStep("claude-desktop", .running, "正在下载并安装 Claude Desktop", 72)
+            _ = try ClaudeDesktopApp.installOrUpdate(log: { self.log($0) })
+            reportStep("claude-desktop", .completed, "Claude Desktop 已安装", 74)
         }
         try configureTools(request, tools: &tools)
         refresh(&tools)
@@ -251,7 +258,7 @@ final class InstallerService {
                 apiKey: request.apiKey
             )
             if !ClaudeDesktopApp.detect().isInstalled {
-                tools.warnings.append("尚未安装 Claude Desktop，配置已写入。安装官方 Claude.app 后即可使用。")
+                throw UserFacingError(message: "Claude Desktop 尚未安装，配置没有完成。")
             }
             log("Claude Desktop 已写入第三方推理配置。")
         }

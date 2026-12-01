@@ -17,10 +17,109 @@ enum ClaudeDesktopApp {
             URL(fileURLWithPath: "/Applications/Claude.app"),
             AppPaths.userApplications.appendingPathComponent("Claude.app")
         ]
-        for url in candidates where FileManager.default.fileExists(atPath: url.path) {
+        for url in candidates where isValidBundle(at: url) {
             return ClaudeDesktopInfo(isInstalled: true, location: url)
         }
         return ClaudeDesktopInfo(isInstalled: false, location: nil)
+    }
+
+    static func installOrUpdate(log: @escaping (String) -> Void) throws -> ClaudeDesktopInfo {
+        if let existing = detect().location {
+            log("Claude Desktop 已就绪：\(existing.path)")
+            return detect()
+        }
+
+        let architecture = LauncherMirrors.isArm64 ? "Apple Silicon" : "Intel"
+        log("正在下载 Claude Desktop（\(architecture)）…")
+        let dmg = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Claude-\(LauncherMirrors.isArm64 ? "arm64" : "x64")-latest.dmg")
+        var lastProgress = -1
+        try Downloader.downloadFirst(
+            urls: LauncherMirrors.claudeDesktopDMGURLs(),
+            to: dmg,
+            resume: true,
+            log: log
+        ) { completed, total in
+            guard total > 0 else { return }
+            let percent = Int((Double(completed) / Double(total)) * 100)
+            if percent >= lastProgress + 2 || percent == 100 {
+                lastProgress = percent
+                log("Claude Desktop 下载进度 \(percent)%")
+            }
+        }
+
+        let mountPoint = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClaudeDesktopMount-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        defer {
+            _ = try? ProcessRunner.run(
+                executable: "/usr/bin/hdiutil",
+                arguments: ["detach", mountPoint.path, "-force"],
+                timeout: 30
+            )
+            try? FileManager.default.removeItem(at: mountPoint)
+        }
+
+        let attach = try ProcessRunner.run(
+            executable: "/usr/bin/hdiutil",
+            arguments: [
+                "attach",
+                dmg.path,
+                "-nobrowse",
+                "-noautoopen",
+                "-readonly",
+                "-noverify",
+                "-mountpoint",
+                mountPoint.path
+            ],
+            timeout: 120
+        )
+        guard attach.exitCode == 0 else {
+            try? FileManager.default.removeItem(at: dmg)
+            throw UserFacingError(
+                message: "Claude Desktop 安装包挂载失败：\(ProcessRunner.lastUsefulLine(attach))"
+            )
+        }
+        guard let app = findClaudeApp(under: mountPoint) else {
+            try? FileManager.default.removeItem(at: dmg)
+            throw UserFacingError(message: "Claude Desktop 安装包中没有找到 Claude.app。")
+        }
+
+        let destinations = [
+            URL(fileURLWithPath: "/Applications/Claude.app"),
+            AppPaths.userApplications.appendingPathComponent("Claude.app")
+        ]
+        var lastError: Error?
+        for destination in destinations {
+            do {
+                try FileManager.default.createDirectory(
+                    at: destination.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
+                try FileManager.default.copyItem(at: app, to: destination)
+                _ = try? ProcessRunner.run(
+                    executable: "/usr/bin/xattr",
+                    arguments: ["-dr", "com.apple.quarantine", destination.path],
+                    timeout: 20
+                )
+                guard isValidBundle(at: destination) else {
+                    throw UserFacingError(message: "复制后的 Claude Desktop 无法验证。")
+                }
+                try? FileManager.default.removeItem(at: dmg)
+                log("Claude Desktop 已安装到 \(destination.path)")
+                return ClaudeDesktopInfo(isInstalled: true, location: destination)
+            } catch {
+                lastError = error
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
+        try? FileManager.default.removeItem(at: dmg)
+        throw UserFacingError(
+            message: "Claude Desktop 自动安装失败。\(lastError?.localizedDescription ?? "")"
+        )
     }
 
     static func isRunning() -> Bool {
@@ -139,6 +238,31 @@ enum ClaudeDesktopApp {
             options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         )
         try data.write(to: official, options: .atomic)
+    }
+
+    private static func findClaudeApp(under root: URL) -> URL? {
+        let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+        while let item = enumerator?.nextObject() as? URL {
+            if item.pathExtension == "app" && isValidBundle(at: item) {
+                return item
+            }
+        }
+        return nil
+    }
+
+    private static func isValidBundle(at url: URL) -> Bool {
+        let plist = url.appendingPathComponent("Contents/Info.plist")
+        guard FileManager.default.fileExists(atPath: plist.path),
+              let root = NSDictionary(contentsOf: plist),
+              let detected = root["CFBundleIdentifier"] as? String
+        else {
+            return false
+        }
+        return detected == bundleID
     }
 
     private static func enableDeveloperMode() throws {

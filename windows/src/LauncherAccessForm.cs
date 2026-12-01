@@ -26,8 +26,9 @@ namespace FastAgent
         private KeyInput keyInput;
         private AccentButton continueButton;
         private OutlineButton pasteToggle;
-        private Label loginStatus;
+        private ProgressTaskRow loginActivity;
         private TipBanner error;
+        private System.Windows.Forms.Timer activityTimer;
         private bool showingPaste;
         private bool finishing;
         private int loginGeneration;
@@ -47,6 +48,10 @@ namespace FastAgent
             Icon = EmbeddedAssets.LoadAppIcon(64);
             DoubleBuffered = true;
             BuildInterface();
+            activityTimer = new System.Windows.Forms.Timer();
+            activityTimer.Interval = 90;
+            activityTimer.Tick += delegate { loginActivity.Tick(); };
+            activityTimer.Start();
             UiScale.Apply(this, 760, 660);
             LauncherIpc.Subscribe(ipcHandler);
             Shown += delegate { OpenSystemLogin(); };
@@ -106,14 +111,13 @@ namespace FastAgent
             waitingBody.SetBounds(24, 56, 640, 44);
             waiting.Controls.Add(waitingBody);
 
-            loginStatus = AppTheme.Label(
-                "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。",
-                11f,
-                FontStyle.Bold,
-                AppTheme.Muted);
-            loginStatus.BackColor = AppTheme.Surface;
-            loginStatus.SetBounds(24, 108, 640, 40);
-            waiting.Controls.Add(loginStatus);
+            loginActivity = new ProgressTaskRow();
+            loginActivity.Name = "LoginActivity";
+            loginActivity.SetBounds(24, 100, 640, 54);
+            loginActivity.Title = "等待浏览器登录";
+            loginActivity.Detail = "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。";
+            loginActivity.State = StepState.Running;
+            waiting.Controls.Add(loginActivity);
 
             pasteCard = new CardPanel();
             pasteCard.SetBounds(36, 350, 688, 168);
@@ -367,10 +371,14 @@ namespace FastAgent
 
         private void SetStatus(string status, string errorText)
         {
-            loginStatus.Text = status;
-            loginStatus.ForeColor = String.IsNullOrWhiteSpace(errorText)
-                ? AppTheme.Muted
-                : AppTheme.Error;
+            loginActivity.Title = String.IsNullOrWhiteSpace(errorText)
+                ? "等待浏览器登录"
+                : "登录未完成";
+            loginActivity.Detail = status;
+            loginActivity.State = String.IsNullOrWhiteSpace(errorText)
+                ? StepState.Running
+                : StepState.Failed;
+            loginActivity.Invalidate();
             if (String.IsNullOrWhiteSpace(errorText))
             {
                 error.Visible = false;
@@ -407,6 +415,10 @@ namespace FastAgent
 
         protected override void OnFormClosed(FormClosedEventArgs eventArgs)
         {
+            if (activityTimer != null)
+            {
+                activityTimer.Stop();
+            }
             LauncherIpc.Unsubscribe(ipcHandler);
             base.OnFormClosed(eventArgs);
         }

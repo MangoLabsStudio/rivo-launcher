@@ -6,7 +6,7 @@ Mac 对照实现：`../macos/`。产品规则相同，平台桥不同。
 
 ## 当前流程
 
-1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。登录后站点把钥匙交回 `rivo-launcher://auth`，自动创建（或复用）名为 `Rivo Launcher` 的密钥，读取 `https://api.rivoapi.ai/v1/models`，并一次接入官方 ChatGPT 和 Claude Code。不用粘贴，也不用再点一次配置。
+1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。登录后站点把钥匙交回 `rivo-launcher://auth`，自动创建（或复用）名为 `Rivo Launcher` 的密钥，读取 `https://api.rivoapi.ai/v1/models`，并一次接入官方 ChatGPT 和 Claude Code。安装过程会显示旋转进度、当前步骤和累计等待时间。
 2. 已有 Key 仍可在登录页展开手动粘贴后点下一步。验证时读取 `/v1/models`，不用填模型。目录里有的模型这把 Key 都能打。
 3. 官方 ChatGPT 和 Claude Code 一次写入。打开 ChatGPT 或打开 Claude Code 就是切换。
 4. Codex CLI 失败时回退到确定性安装与清理流程。

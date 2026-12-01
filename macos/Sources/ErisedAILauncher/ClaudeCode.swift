@@ -60,21 +60,33 @@ enum ClaudeCode {
 
     static func installOrUpdate(log: @escaping (String) -> Void) throws -> String {
         if let existing = detectPath() {
-            log("已检测到 Claude Code：\(existing)")
-            return existing
+            let installedVersion = version(at: existing) ?? ""
+            if installedVersion.contains(LauncherMirrors.claudeVersion) {
+                log("Claude Code \(LauncherMirrors.claudeVersion) 已就绪：\(existing)")
+                return existing
+            }
+            log("检测到旧版 Claude Code，正在更新到 \(LauncherMirrors.claudeVersion)…")
         }
         log("正在下载 Claude Code \(LauncherMirrors.claudeVersion)（优先启动器镜像，无需 VPN）…")
         let payload = FileManager.default.temporaryDirectory
-            .appendingPathComponent("claude-\(LauncherMirrors.claudeVersion)-\(LauncherMirrors.darwinPlatform)")
+            .appendingPathComponent(
+                "claude-\(LauncherMirrors.claudeVersion)-\(LauncherMirrors.darwinPlatform)"
+            )
+        defer { try? FileManager.default.removeItem(at: payload) }
+        var lastProgress = -1
         try Downloader.downloadFirst(
             urls: LauncherMirrors.claudeBinaryURLs(),
             to: payload,
             expectedSHA256: LauncherMirrors.expectedClaudeChecksum(),
+            resume: true,
             log: log
         ) { completed, total in
             if total > 0 {
                 let percent = Int((Double(completed) / Double(total)) * 100)
-                log("Claude Code 下载进度 \(percent)%")
+                if percent >= lastProgress + 2 || percent == 100 {
+                    lastProgress = percent
+                    log("Claude Code 下载进度 \(percent)%")
+                }
             }
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: payload.path)
@@ -93,25 +105,27 @@ enum ClaudeCode {
             timeout: 10
         )
 
-        let install = try ProcessRunner.run(
+        let verification = try ProcessRunner.run(
             executable: destination.path,
-            arguments: ["install"],
+            arguments: ["--version"],
             environment: [
                 "HOME": AppPaths.homeDirectory.path,
                 "PATH": "\(binDirectory.path):/usr/bin:/bin:/usr/sbin:/sbin",
                 "TERM": "dumb",
                 "NO_COLOR": "1"
             ],
-            timeout: 5 * 60,
-            onLine: log
+            timeout: 60
         )
-        if install.exitCode != 0 {
-            log("Claude Code 安装器返回 \(install.exitCode)，已保留 ~/.local/bin/claude。")
+        if verification.exitCode != 0 {
+            try? FileManager.default.removeItem(at: destination)
+            throw UserFacingError(
+                message: "Claude Code 安装后无法运行：\(ProcessRunner.lastUsefulLine(verification))"
+            )
         }
         guard let path = detectPath() else {
             throw UserFacingError(message: "Claude Code 下载完成，但没有找到可执行文件。")
         }
-        log("Claude Code 已就绪：\(path)")
+        log("Claude Code \(LauncherMirrors.claudeVersion) 已安装并验证：\(path)")
         return path
     }
 }

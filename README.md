@@ -11,7 +11,7 @@
 
 1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。
 2. 登录后站点把钥匙交回 `rivo-launcher://auth`。不用粘贴。
-3. 启动器读取 `https://api.rivoapi.ai/v1/models`，一次写入官方应用。
+3. 启动器读取 `https://api.rivoapi.ai/v1/models`，显示带旋转进度和阶段状态的一键安装过程。
 4. 已有 Key 仍可在登录页展开手动粘贴。
 
 ## 目录

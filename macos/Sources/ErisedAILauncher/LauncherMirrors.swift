@@ -8,7 +8,9 @@ enum LauncherMirrors {
     static let chatGPTArmChecksum = "2c16671fcaad5291a2f6be135e1282961d5342639c3db55514a1af1a881dde6f"
     static let claudeVersion = "2.1.332"
     static let claudeArmChecksum = "5b8214f8f082f3187420b27b4063b9b4f4d9412cd66ea436d6d1966ad582700f"
+    static let claudeX64Checksum = "3ceb285194091d45b150561ac5d58ab5a58cddcdc6d086f883039a652c037cfa"
     static let claudeArmSize: Int64 = 383_795_280
+    static let claudeX64Size: Int64 = 397_278_064
     static let codexVersion = CodexCLI.releaseVersion
     static let codexArmPackageChecksum = "975524bf13aedd1b122d8d0e00c09ee67091b8f688c0b374943dbb3cf22c7893"
 
@@ -50,6 +52,13 @@ enum LauncherMirrors {
         ])
     }
 
+    static func claudeDesktopDMGURLs() -> [URL] {
+        let name = isArm64 ? "mac-arm64.dmg" : "mac-x64.dmg"
+        return urls([
+            "https://downloads.claude.ai/claude-science/latest/\(name)"
+        ])
+    }
+
     static func codexPackageURLs() -> [URL] {
         let asset = "codex-package-\(codexVendorTarget).tar.gz"
         return urls([
@@ -60,7 +69,7 @@ enum LauncherMirrors {
     }
 
     static func expectedClaudeChecksum() -> String? {
-        isArm64 ? claudeArmChecksum : nil
+        isArm64 ? claudeArmChecksum : claudeX64Checksum
     }
 
     static func expectedCodexChecksum() -> String? {
@@ -87,6 +96,7 @@ extension Downloader {
         to destination: URL,
         expectedSHA256: String? = nil,
         timeout: TimeInterval = 30 * 60,
+        resume: Bool = false,
         log: ((String) -> Void)? = nil,
         onProgress: ((Int64, Int64) -> Void)? = nil
     ) throws {
@@ -97,13 +107,17 @@ extension Downloader {
         for url in urls {
             log?("正在从 \(LauncherMirrors.hostLabel(url)) 下载 \(destination.lastPathComponent)…")
             do {
-                if FileManager.default.fileExists(atPath: destination.path) {
-                    try FileManager.default.removeItem(at: destination)
-                }
-                try download(url: url, to: destination, timeout: timeout, resume: false, onProgress: onProgress)
+                try download(
+                    url: url,
+                    to: destination,
+                    timeout: timeout,
+                    resume: resume,
+                    onProgress: onProgress
+                )
                 if let expectedSHA256 {
                     let actual = try sha256File(destination)
                     if actual.caseInsensitiveCompare(expectedSHA256) != .orderedSame {
+                        try? FileManager.default.removeItem(at: destination)
                         throw UserFacingError(message: "下载文件校验失败，已丢弃损坏的安装包。")
                     }
                 }
@@ -112,7 +126,9 @@ extension Downloader {
             } catch {
                 lastError = error
                 log?("\(LauncherMirrors.hostLabel(url)) 不可用：\(error.localizedDescription)")
-                try? FileManager.default.removeItem(at: destination)
+                if !resume {
+                    try? FileManager.default.removeItem(at: destination)
+                }
             }
         }
         throw lastError ?? UserFacingError(message: "所有下载源都不可用，请稍后重试。")
