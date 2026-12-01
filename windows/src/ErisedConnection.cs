@@ -4,6 +4,7 @@ namespace FastAgent
     {
         public const int ProfileVersion = 4;
         public const string ProductName = "Rivo Launcher";
+        public const string ProductVersion = "1.0.1";
         public const string CompanyName = "Rivo";
         public const string AppUserModelId = "Rivo.Launcher.Desktop";
         public const string SiteOrigin = "https://rivoapi.ai";

@@ -50,9 +50,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 产物：
 
-- `macos/dist/Rivo-Launcher-1.0.0-macOS.zip`
+- `macos/dist/Rivo-Launcher-1.0.1-macOS.zip`
 - `windows/dist/Rivo Launcher Setup.exe`
-- `windows/dist/Rivo-Launcher-1.0.0-Windows.zip`
+- `windows/dist/Rivo-Launcher-1.0.1-Windows.zip`
 
 当前 macOS 包是 ad-hoc 签名。正式分发还需要 Developer ID 公证。
 

@@ -248,7 +248,7 @@ namespace FastAgent
             sidebar.Controls.Add(privacy);
 
             Label version = AppTheme.Label(
-                ErisedConnection.ProductName + "  1.0.0",
+                ErisedConnection.ProductName + "  " + ErisedConnection.ProductVersion,
                 10.2f,
                 FontStyle.Regular,
                 AppTheme.SidebarMuted);

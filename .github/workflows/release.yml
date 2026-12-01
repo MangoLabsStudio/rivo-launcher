@@ -10,7 +10,7 @@ on:
       tag:
         description: "Release tag to attach builds to"
         required: true
-        default: "v1.0.0"
+        default: "v1.0.1"
 
 permissions:
   contents: write
@@ -45,7 +45,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: macos/dist/Rivo-Launcher-1.0.0-macOS.zip
+          path: macos/dist/Rivo-Launcher-1.0.1-macOS.zip
           if-no-files-found: error
 
   windows:
@@ -61,7 +61,7 @@ jobs:
         with:
           name: windows
           path: |
-            windows/dist/Rivo-Launcher-1.0.0-Windows.zip
+            windows/dist/Rivo-Launcher-1.0.1-Windows.zip
             windows/dist/Rivo Launcher Setup.exe
           if-no-files-found: error
 
@@ -86,7 +86,7 @@ jobs:
           fi
           cp "artifacts/windows/Rivo Launcher Setup.exe" artifacts/windows/Rivo-Launcher-Setup.exe
           gh release upload "$TAG" \
-            artifacts/macos/Rivo-Launcher-1.0.0-macOS.zip \
-            artifacts/windows/Rivo-Launcher-1.0.0-Windows.zip \
+            artifacts/macos/Rivo-Launcher-1.0.1-macOS.zip \
+            artifacts/windows/Rivo-Launcher-1.0.1-Windows.zip \
             artifacts/windows/Rivo-Launcher-Setup.exe \
             --clobber

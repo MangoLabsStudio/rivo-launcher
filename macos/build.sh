@@ -10,13 +10,16 @@ APP="$DIST/Rivo Launcher.app"
 MACOS="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
 BIN="$DIST/ErisedAILauncher"
+VERSION="1.0.1"
+ZIP="$DIST/Rivo-Launcher-$VERSION-macOS.zip"
 ARCHS="${ARCHS:-arm64 x86_64}"
 
 mkdir -p "$DIST"
 rm -rf "$APP" "$BIN" "$DIST/Erised AI Launcher.app" \
   "$DIST/ErisedAILauncher-arm64" "$DIST/ErisedAILauncher-x86_64" \
   "$DIST/Erised-AI-Launcher-1.0.0-macOS.zip" \
-  "$DIST/Rivo-Launcher-1.0.0-macOS.zip"
+  "$DIST/Rivo-Launcher-1.0.0-macOS.zip" \
+  "$ZIP"
 
 # Command Line Tools on this machine cannot compile Package.swift
 # (PackageDescription linker mismatch). Compile the SwiftUI app with swiftc.
@@ -94,9 +97,9 @@ codesign --force --sign - --timestamp=none "$APP" >/dev/null
 SELF_TEST_LOG="$DIST/self-test.log"
 "$MACOS/ErisedAILauncher" --self-test --self-test-log="$SELF_TEST_LOG"
 
-ditto -c -k --keepParent "$APP" "$DIST/Rivo-Launcher-1.0.0-macOS.zip"
+ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo "APP $APP"
-echo "ZIP $DIST/Rivo-Launcher-1.0.0-macOS.zip"
+echo "ZIP $ZIP"
 echo "SELFTEST $SELF_TEST_LOG"
 echo "ARCH $(lipo -info "$MACOS/ErisedAILauncher")"

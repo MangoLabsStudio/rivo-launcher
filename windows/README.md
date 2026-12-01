@@ -48,7 +48,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 - `Rivo Launcher Setup.exe`：发给小白用户的一键安装程序。AnyCPU，覆盖 64 位 x64 和 ARM64 Windows。
 - `Rivo Launcher.exe`：可直接双击运行。
-- `Rivo-Launcher-1.0.0-Windows.zip`：发给用户的完整压缩包。
+- `Rivo-Launcher-1.0.1-Windows.zip`：发给用户的完整压缩包。
 - `self-test.log`：构建自检结果。
 - `setup-self-test.log`：安装程序自检结果。
 
