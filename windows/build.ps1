@@ -10,6 +10,7 @@ $sourceFiles = Get-ChildItem (Join-Path $root "src") -Recurse -Filter "*.cs" |
     Select-Object -ExpandProperty FullName
 $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $framework = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
+$version = "1.0.1"
 $output = Join-Path $dist "Rivo Launcher.exe"
 $setupSource = Join-Path $root "installer\Setup.cs"
 $setupOutput = Join-Path $dist "Rivo Launcher Setup.exe"
@@ -141,7 +142,7 @@ if ($setupSelfTest.ExitCode -ne 0) {
 Write-Host "安装程序自检通过：$setupSelfTestLog"
 
 if ($Package) {
-    $packageDir = Join-Path $dist "Rivo-Launcher-1.0.0-Windows"
+    $packageDir = Join-Path $dist "Rivo-Launcher-$version-Windows"
     if (Test-Path -LiteralPath $packageDir) {
         $resolvedPackage = (Resolve-Path -LiteralPath $packageDir).Path
         $resolvedDist = (Resolve-Path -LiteralPath $dist).Path
@@ -157,7 +158,7 @@ if ($Package) {
     Copy-Item -LiteralPath (Join-Path $root "guide\快速上手.html") -Destination $packageDir
     Copy-Item -LiteralPath (Join-Path $root "guide\使用前必读.txt") -Destination $packageDir
 
-    $zip = Join-Path $dist "Rivo-Launcher-1.0.0-Windows.zip"
+    $zip = Join-Path $dist "Rivo-Launcher-$version-Windows.zip"
     if (Test-Path -LiteralPath $zip) {
         Remove-Item -LiteralPath $zip -Force
     }

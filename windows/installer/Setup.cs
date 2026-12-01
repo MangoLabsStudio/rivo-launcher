@@ -16,8 +16,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Rivo")]
 [assembly: AssemblyProduct("Rivo Launcher")]
 [assembly: AssemblyCopyright("Copyright © 2026")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace ErisedAILauncherSetup
 {
@@ -469,6 +469,7 @@ namespace ErisedAILauncherSetup
     internal static class SetupInstaller
     {
         private const string ProductName = "Rivo Launcher";
+        private const string ProductVersion = "1.0.1";
         private const string PayloadResource = "FastAgent.Setup.Payload.exe";
         private const string UninstallRegistryKey =
             @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RivoLauncher";
@@ -685,7 +686,7 @@ namespace ErisedAILauncherSetup
                     throw new SetupException("无法写入 Windows 卸载信息。");
                 }
                 key.SetValue("DisplayName", ProductName, RegistryValueKind.String);
-                key.SetValue("DisplayVersion", "1.0.0", RegistryValueKind.String);
+                key.SetValue("DisplayVersion", ProductVersion, RegistryValueKind.String);
                 key.SetValue("Publisher", "Rivo", RegistryValueKind.String);
                 key.SetValue("DisplayIcon", ApplicationPath + ",0", RegistryValueKind.String);
                 key.SetValue("InstallLocation", InstallRoot, RegistryValueKind.String);
