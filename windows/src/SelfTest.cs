@@ -562,6 +562,13 @@ namespace FastAgent
                 Require(
                     form.Controls.Find("ActivityRow", true).Length == 1,
                     "config window is missing animated activity feedback");
+                Require(
+                    form.Controls.Find("CompletionPanel", true).Length == 1,
+                    "config window is missing post-install guidance");
+                Require(
+                    form.Controls.Find("OpenChatGptFromCompletion", true).Length == 1 &&
+                    form.Controls.Find("OpenClaudeFromCompletion", true).Length == 1,
+                    "completion guidance is missing client launch actions");
             }
         }
 
