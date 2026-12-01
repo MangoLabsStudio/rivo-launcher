@@ -23,6 +23,10 @@ namespace FastAgent
         private readonly bool autoOnboard;
         private OptionCard chatGptOption;
         private OptionCard claudeOption;
+        private CardPanel installCard;
+        private CardPanel completionPanel;
+        private ToolLogoButton openChatGptButton;
+        private ToolLogoButton openClaudeCodeButton;
         private ProgressBarThin progressBar;
         private Label status;
         private AccentButton configureButton;
@@ -104,9 +108,10 @@ namespace FastAgent
             subtitle.SetBounds(36, 108, 748, 36);
             Controls.Add(subtitle);
 
-            CardPanel card = new CardPanel();
-            card.SetBounds(36, 156, 748, 288);
-            Controls.Add(card);
+            installCard = new CardPanel();
+            installCard.SetBounds(36, 156, 748, 288);
+            Controls.Add(installCard);
+            CardPanel card = installCard;
 
             Label toolsLabel = AppTheme.Label(
                 "选择要配置的客户端",
@@ -200,6 +205,8 @@ namespace FastAgent
             deleteButton.Click += delegate { OpenUninstaller(); };
             Controls.Add(deleteButton);
 
+            BuildCompletionPanel();
+
             WindowButton closeButton = new WindowButton();
             closeButton.IsClose = true;
             closeButton.SetBounds(ClientSize.Width - 52, 12, 38, 30);
@@ -214,6 +221,80 @@ namespace FastAgent
                     control.MouseDown += DragWindow;
                 }
             }
+        }
+
+        private void BuildCompletionPanel()
+        {
+            completionPanel = new CardPanel();
+            completionPanel.Name = "CompletionPanel";
+            completionPanel.SetBounds(36, 150, 748, 376);
+            completionPanel.Visible = false;
+            Controls.Add(completionPanel);
+
+            SuccessMark mark = new SuccessMark();
+            mark.SetBounds(28, 24, 60, 60);
+            completionPanel.Controls.Add(mark);
+
+            Label title = AppTheme.Label(
+                "配置完成，桌面入口已创建",
+                24f,
+                FontStyle.Bold,
+                AppTheme.Ink);
+            title.BackColor = AppTheme.Surface;
+            title.SetBounds(108, 24, 590, 40);
+            completionPanel.Controls.Add(title);
+
+            Label subtitle = AppTheme.Label(
+                "双击桌面上的快捷方式即可打开。Rivo 的 API 地址、Key 和模型已经自动配置好，无需再次填写。",
+                11.5f,
+                FontStyle.Regular,
+                AppTheme.Muted);
+            subtitle.BackColor = AppTheme.Surface;
+            subtitle.SetBounds(108, 66, 590, 56);
+            completionPanel.Controls.Add(subtitle);
+
+            Label shortcutsLabel = AppTheme.Label(
+                "已创建的桌面启动入口",
+                12f,
+                FontStyle.Bold,
+                AppTheme.Ink);
+            shortcutsLabel.BackColor = AppTheme.Surface;
+            shortcutsLabel.SetBounds(28, 136, 660, 26);
+            completionPanel.Controls.Add(shortcutsLabel);
+
+            openChatGptButton = new ToolLogoButton();
+            openChatGptButton.Name = "OpenChatGptFromCompletion";
+            openChatGptButton.Glyph = ToolGlyphKind.ChatGpt;
+            openChatGptButton.Text = "打开 ChatGPT";
+            openChatGptButton.SetBounds(28, 174, 330, 60);
+            openChatGptButton.Click += delegate { OpenChatGptFromCompletion(); };
+            completionPanel.Controls.Add(openChatGptButton);
+
+            openClaudeCodeButton = new ToolLogoButton();
+            openClaudeCodeButton.Name = "OpenClaudeFromCompletion";
+            openClaudeCodeButton.Glyph = ToolGlyphKind.ClaudeCode;
+            openClaudeCodeButton.Text = "打开 Claude Code";
+            openClaudeCodeButton.SetBounds(374, 174, 330, 60);
+            openClaudeCodeButton.Click += delegate { OpenClaudeCodeFromCompletion(); };
+            completionPanel.Controls.Add(openClaudeCodeButton);
+
+            Label note = AppTheme.Label(
+                "如果桌面暂时没有显示，请刷新桌面或稍等几秒。以后需要更新或重新配置时，重新打开 Rivo Launcher 即可。",
+                10.8f,
+                FontStyle.Regular,
+                AppTheme.Muted);
+            note.BackColor = AppTheme.Surface;
+            note.SetBounds(28, 264, 676, 62);
+            completionPanel.Controls.Add(note);
+
+            Label safe = AppTheme.Label(
+                "旧登录与冲突配置已处理 · 对话、项目和工作区均已保留",
+                10.7f,
+                FontStyle.Bold,
+                AppTheme.Success);
+            safe.BackColor = AppTheme.Surface;
+            safe.SetBounds(28, 344, 676, 32);
+            completionPanel.Controls.Add(safe);
         }
 
         private void StartConfiguration()
@@ -366,9 +447,8 @@ namespace FastAgent
                             "配置完成。" + configuredClients +
                             " 桌面快捷方式已创建 · 总耗时 " +
                             FormatElapsed(DateTime.Now - activityStartedAt);
-                        configureButton.Text = "配置完成";
                         SetBusy(false);
-                        configureButton.Enabled = false;
+                        ShowCompletionPanel(installChatGpt, installClaude);
                     }));
                 }
                 catch (Exception exception)
@@ -400,6 +480,69 @@ namespace FastAgent
             claudeOption.Enabled = !busy;
             configureButton.Enabled = !busy;
             deleteButton.Enabled = !busy;
+        }
+
+        private void ShowCompletionPanel(bool chatGpt, bool claudeCode)
+        {
+            installCard.Visible = false;
+            activityRow.Visible = false;
+            progressBar.Visible = false;
+            configureButton.Visible = false;
+            openChatGptButton.Visible = chatGpt;
+            openClaudeCodeButton.Visible = claudeCode;
+            if (chatGpt && claudeCode)
+            {
+                openChatGptButton.SetBounds(28, 174, 330, 60);
+                openClaudeCodeButton.SetBounds(374, 174, 330, 60);
+            }
+            else
+            {
+                ToolLogoButton visibleButton = chatGpt
+                    ? openChatGptButton
+                    : openClaudeCodeButton;
+                visibleButton.SetBounds(28, 174, 676, 60);
+            }
+            completionPanel.Visible = true;
+            completionPanel.BringToFront();
+            deleteButton.BringToFront();
+            status.BringToFront();
+        }
+
+        private void OpenChatGptFromCompletion()
+        {
+            try
+            {
+                ChatGptApp.Launch();
+            }
+            catch (Exception exception)
+            {
+                status.ForeColor = AppTheme.Error;
+                status.Text = exception.Message;
+            }
+        }
+
+        private void OpenClaudeCodeFromCompletion()
+        {
+            try
+            {
+                string path = ToolLocator.FindClaude();
+                if (String.IsNullOrWhiteSpace(path))
+                {
+                    throw new UserFacingException(
+                        "尚未找到 Claude Code，请重新执行一键接入。");
+                }
+                Process.Start(new ProcessStartInfo(path)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Environment.GetFolderPath(
+                        Environment.SpecialFolder.UserProfile)
+                });
+            }
+            catch (Exception exception)
+            {
+                status.ForeColor = AppTheme.Error;
+                status.Text = exception.Message;
+            }
         }
 
         private void OpenUninstaller()

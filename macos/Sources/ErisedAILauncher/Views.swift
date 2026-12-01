@@ -593,7 +593,7 @@ struct ConfigureView: View {
                 eyebrow: session.selectedMatchesConfigured
                     ? "RIVO LAUNCHER · 已完成"
                     : "RIVO LAUNCHER · 第二步",
-                title: "选择客户端",
+                title: session.selectedMatchesConfigured ? "安装完成" : "选择客户端",
                 subtitle: configureSubtitle
             )
             if !session.busy && !session.selectedMatchesConfigured {
@@ -617,6 +617,7 @@ struct ConfigureView: View {
                 }
             }
             if session.selectedMatchesConfigured {
+                CompletionGuideCard(session: session)
                 if session.officialBundleSelected {
                     HStack(spacing: 12) {
                         LaunchCard(title: "ChatGPT", asset: "chatgpt-icon", action: session.openCodex)
@@ -675,6 +676,39 @@ struct ConfigureView: View {
             }
         }
         .padding(32)
+    }
+}
+
+struct CompletionGuideCard: View {
+    @ObservedObject var session: Session
+
+    private var shortcutNames: String {
+        if session.officialBundleSelected {
+            return "ChatGPT、Claude 和 Rivo Launcher"
+        }
+        return "\(session.selectedChoice.title) 和 Rivo Launcher"
+    }
+
+    var body: some View {
+        FieldCard {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Palette.success)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("桌面入口已经创建")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text("双击桌面上的 \(shortcutNames) 即可打开。Rivo API 地址、Key 和模型已经自动配置好，无需再次填写。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("如果桌面暂时没有显示，请刷新桌面或稍等几秒。")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                }
+            }
+        }
     }
 }
 
