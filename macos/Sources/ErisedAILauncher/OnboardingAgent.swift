@@ -10,7 +10,7 @@ enum CodexCliOnboardingAgent {
         clientTokenHelperPath: URL,
         temporaryRoot: URL,
         log: @escaping (String) -> Void,
-        activity: @escaping (String) -> Void
+        activity: @escaping (String, Int) -> Void
     ) throws -> CodexCliOnboardingResult {
         guard FileManager.default.fileExists(atPath: codexPath.path) else {
             throw UserFacingError(message: "Codex CLI 尚未准备好。")
@@ -51,7 +51,7 @@ enum CodexCliOnboardingAgent {
             clientTokenHelperPath: clientTokenHelperPath
         )
         var activityIndex = 0
-        activity("正在启动深度清理代理")
+        activity("正在启动深度清理代理", 30)
         let result = try ProcessRunner.run(
             executable: codexPath.path,
             arguments: [
@@ -74,7 +74,10 @@ enum CodexCliOnboardingAgent {
                 let trimmed = safe.trimmingCharacters(in: .whitespaces)
                 if trimmed.hasPrefix("{"), let description = describeCodexEvent(trimmed) {
                     activityIndex += 1
-                    activity("步骤 \(activityIndex) · \(description)")
+                    activity(
+                        "步骤 \(activityIndex) · \(description)",
+                        min(68, 30 + activityIndex * 2)
+                    )
                     return
                 }
                 log(String(safe.prefix(500)))
@@ -239,7 +242,7 @@ enum CodexCliOnboardingAgent {
                ? "Cline is selected. Write OpenAI-compatible settings for the Cline VS Code/Cursor extension.\n"
                : "Cline is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Cline.\n")
             + (request.installClaudeDesktop
-               ? "Claude Desktop is selected. Write Claude-3p configLibrary Erised gateway profile, keep the official Anthropic profile, set appliedId to Erised, and enable developer mode. Do not log out of the Claude.app account.\n"
+               ? "Claude Desktop is selected. Install Claude.app from the official downloads.claude.ai universal release ZIP when missing, write Claude-3p configLibrary Erised gateway profile, keep the official Anthropic profile, set appliedId to Erised, and enable developer mode. Do not log out of the Claude.app account.\n"
                : "Claude Desktop is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Claude Desktop, Claude.app or Claude-3p.\n")
 
         let logoutInstruction: String
@@ -270,7 +273,8 @@ enum CodexCliOnboardingAgent {
             installInstruction += "Do not install the Cline extension. Write Cline OpenAI settings under VS Code and Cursor globalStorage. "
         }
         if request.installClaudeDesktop {
-            installInstruction += "Do not download Claude Desktop. Write Claude-3p configLibrary and developer_settings.json. Keep any existing official Anthropic profile JSON. "
+            let releaseURL = LauncherMirrors.claudeDesktopReleasesURL.absoluteString
+            installInstruction += "Resolve the current Claude Desktop universal ZIP from \(releaseURL), then install Claude.app when missing. Write Claude-3p configLibrary and developer_settings.json. Keep any existing official Anthropic profile JSON. "
         }
         installInstruction += "Do not install or modify clients that are not selected.\n"
 

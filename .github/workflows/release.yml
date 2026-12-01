@@ -1,6 +1,7 @@
 name: release
 
 on:
+  pull_request:
   push:
     tags:
       - "v*"
@@ -19,6 +20,24 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify Claude Desktop installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="$RUNNER_TEMP/ClaudeDesktopReleases.json"
+          zip="$RUNNER_TEMP/ClaudeDesktop.zip"
+          extract_dir="$(mktemp -d)"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output "$manifest" \
+            "https://downloads.claude.ai/releases/darwin/universal/RELEASES.json"
+          current="$(jq -r '.currentRelease' "$manifest")"
+          release_url="$(jq -r --arg current "$current" '.releases[] | select(.version == $current) | .updateTo.url' "$manifest" | head -n 1)"
+          curl --fail --location --retry 3 --retry-delay 2 --output "$zip" "$release_url"
+          ditto -x -k "$zip" "$extract_dir"
+          app="$(find "$extract_dir" -maxdepth 2 -type d -name 'Claude.app' -print -quit)"
+          test -n "$app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist"
+          codesign --verify --deep --strict "$app"
       - name: Build universal macOS zip
         run: ./build.sh
         working-directory: macos
@@ -47,6 +66,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     needs: [macos, windows]
     runs-on: ubuntu-latest
     steps:

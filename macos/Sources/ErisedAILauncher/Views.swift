@@ -72,6 +72,8 @@ final class Session: ObservableObject {
     @Published var uninstallConfirmed = false
     @Published var configured = false
     @Published var loginStatus = "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。"
+    @Published var installStartedAt: Date?
+    @Published var installDetail = ""
     var loginGeneration = 0
     private var lastOpenedLoginGeneration = -1
     private var onboardingArmed = false
@@ -332,6 +334,8 @@ final class Session: ObservableObject {
         busy = true
         errorMessage = nil
         progress = 0.02
+        installStartedAt = Date()
+        installDetail = officialBundleSelected ? "正在接入官方 ChatGPT 和 Claude…" : "正在准备 Codex CLI 并执行完整接入"
         status = officialBundleSelected ? "正在接入官方 ChatGPT 和 Claude…" : "正在准备 Codex CLI 并执行完整接入"
         let request: InstallRequest
         do {
@@ -378,7 +382,10 @@ final class Session: ObservableObject {
                         if update.overallPercent >= 0 {
                             self.progress = Double(update.overallPercent) / 100
                         }
-                        self.status = update.detail
+                        if !update.detail.isEmpty {
+                            self.installDetail = update.detail
+                            self.status = update.detail
+                        }
                     }
                 }.run(request)
                 DispatchQueue.main.async {
@@ -504,10 +511,18 @@ struct AccessView: View {
                 Text("用你平时的浏览器登录。登录完成后浏览器会把钥匙交回启动器。")
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
-                Text(session.loginStatus)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(session.errorMessage == nil ? Palette.muted : Palette.error)
-                    .lineLimit(3)
+                HStack(alignment: .top, spacing: 10) {
+                    if session.errorMessage == nil {
+                        ProgressView()
+                            .progressViewStyle(.circular)
+                            .controlSize(.small)
+                            .padding(.top, 1)
+                    }
+                    Text(session.loginStatus)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(session.errorMessage == nil ? Palette.muted : Palette.error)
+                        .lineLimit(3)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if let error = session.errorMessage {
@@ -616,12 +631,16 @@ struct ConfigureView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
-            ProgressView(value: session.progress)
-                .tint(Palette.accent)
-            Text(session.status)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(session.errorMessage == nil ? Palette.muted : Palette.error)
-                .lineLimit(2)
+            if session.busy {
+                InstallActivityCard(session: session)
+            } else {
+                ProgressView(value: session.progress)
+                    .tint(Palette.accent)
+                Text(session.status)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(session.errorMessage == nil ? Palette.muted : Palette.error)
+                    .lineLimit(2)
+            }
             if let error = session.errorMessage {
                 errorBanner(error)
             }
@@ -653,6 +672,124 @@ struct ConfigureView: View {
             }
         }
         .padding(32)
+    }
+}
+
+struct InstallActivityCard: View {
+    @ObservedObject var session: Session
+
+    private let stages = [
+        "验证登录与模型",
+        "准备安装组件",
+        "安装或更新客户端",
+        "清理并写入配置",
+        "创建桌面入口"
+    ]
+
+    private var normalizedProgress: Double {
+        min(max(session.progress, 0), 1)
+    }
+
+    private var activeStage: Int {
+        if normalizedProgress < 0.18 { return 0 }
+        if normalizedProgress < 0.50 { return 1 }
+        if normalizedProgress < 0.74 { return 2 }
+        if normalizedProgress < 0.90 { return 3 }
+        if normalizedProgress < 1.0 { return 4 }
+        return stages.count
+    }
+
+    var body: some View {
+        FieldCard {
+            HStack(alignment: .top, spacing: 12) {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.regular)
+                    .frame(width: 24, height: 24)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Codex CLI 正在自动完成")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text(session.installDetail.isEmpty ? session.status : session.installDetail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text("已等待 \(elapsedText(since: session.installStartedAt, now: context.date))")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Palette.muted)
+                }
+            }
+            ProgressView(value: normalizedProgress)
+                .tint(Palette.accent)
+                .animation(.easeInOut(duration: 0.25), value: normalizedProgress)
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 10),
+                    GridItem(.flexible(), spacing: 10)
+                ],
+                alignment: .leading,
+                spacing: 8
+            ) {
+                ForEach(stages.indices, id: \.self) { index in
+                    HStack(spacing: 8) {
+                        stageBadge(index)
+                        Text(stages[index])
+                            .font(.system(size: 11, weight: state(for: index) == .pending ? .regular : .semibold))
+                            .foregroundStyle(state(for: index) == .pending ? Palette.muted : Palette.ink)
+                    }
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: activeStage)
+    }
+
+    private func state(for index: Int) -> StepState {
+        if normalizedProgress >= 1 || index < activeStage {
+            return .completed
+        }
+        return index == activeStage ? .running : .pending
+    }
+
+    @ViewBuilder
+    private func stageBadge(_ index: Int) -> some View {
+        let stageState = state(for: index)
+        ZStack {
+            Circle()
+                .fill(
+                    stageState == .completed
+                        ? Palette.success.opacity(0.18)
+                        : (stageState == .running ? Palette.accent : Palette.border.opacity(0.45))
+                )
+            if stageState == .completed {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Palette.success)
+            } else if stageState == .running {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.mini)
+                    .scaleEffect(0.72)
+            } else {
+                Text("\(index + 1)")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+            }
+        }
+        .frame(width: 20, height: 20)
+    }
+
+    private func elapsedText(since: Date?, now: Date) -> String {
+        guard let since else { return "00:00" }
+        let seconds = max(0, Int(now.timeIntervalSince(since)))
+        let hours = seconds / 3600
+        let minutes = (seconds % 3600) / 60
+        let remainder = seconds % 60
+        return hours > 0
+            ? String(format: "%02d:%02d:%02d", hours, minutes, remainder)
+            : String(format: "%02d:%02d", minutes, remainder)
     }
 }
 

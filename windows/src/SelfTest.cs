@@ -534,6 +534,9 @@ namespace FastAgent
                 Require(
                     form.Controls.Find("DeleteLauncherButton", true).Length == 1,
                     "access window is missing one-click delete");
+                Require(
+                    form.Controls.Find("LoginActivity", true).Length == 1,
+                    "access window is missing animated login feedback");
             }
             using (SimpleLauncherForm form = new SimpleLauncherForm(
                 new LauncherCredentials
@@ -551,6 +554,9 @@ namespace FastAgent
                 Require(
                     form.Controls.Find("DeleteLauncherButton", true).Length == 1,
                     "config window is missing one-click delete");
+                Require(
+                    form.Controls.Find("ActivityRow", true).Length == 1,
+                    "config window is missing animated activity feedback");
             }
         }
 

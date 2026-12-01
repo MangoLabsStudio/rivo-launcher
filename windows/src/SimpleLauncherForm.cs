@@ -29,6 +29,7 @@ namespace FastAgent
         private OutlineButton deleteButton;
         private Thread worker;
         private System.Windows.Forms.Timer activityTimer;
+        private ProgressTaskRow activityRow;
         private DateTime activityStartedAt;
         private DateTime lastActivityAt;
         private string currentActivity;
@@ -57,7 +58,11 @@ namespace FastAgent
             BuildInterface();
             activityTimer = new System.Windows.Forms.Timer();
             activityTimer.Interval = 1000;
-            activityTimer.Tick += delegate { RenderActivityStatus(); };
+            activityTimer.Tick += delegate
+            {
+                activityRow.Tick();
+                RenderActivityStatus();
+            };
             UiScale.Apply(this, 820, 620);
             Shown += delegate
             {
@@ -146,8 +151,16 @@ namespace FastAgent
             keyHint.SetBounds(24, 180, 700, 40);
             card.Controls.Add(keyHint);
 
+            activityRow = new ProgressTaskRow();
+            activityRow.Name = "ActivityRow";
+            activityRow.SetBounds(36, 410, 748, 64);
+            activityRow.Title = "等待开始";
+            activityRow.Detail = "登录后点击下方按钮，由 Codex CLI 自动完成安装与配置。";
+            activityRow.State = StepState.Pending;
+            Controls.Add(activityRow);
+
             progressBar = new ProgressBarThin();
-            progressBar.SetBounds(36, 428, 748, 10);
+            progressBar.SetBounds(36, 482, 748, 10);
             progressBar.Value = 0;
             Controls.Add(progressBar);
 
@@ -158,13 +171,13 @@ namespace FastAgent
                 10.8f,
                 FontStyle.Bold,
                 AppTheme.Muted);
-            status.SetBounds(36, 452, 748, 48);
+            status.SetBounds(36, 500, 748, 48);
             status.AutoEllipsis = true;
             Controls.Add(status);
 
             configureButton = new AccentButton();
             configureButton.Text = "一键接入 ChatGPT 和 Claude Code";
-            configureButton.SetBounds(248, 520, 536, 52);
+            configureButton.SetBounds(248, 558, 536, 48);
             configureButton.Click += delegate { StartConfiguration(); };
             Controls.Add(configureButton);
             AcceptButton = configureButton;
@@ -172,7 +185,7 @@ namespace FastAgent
             deleteButton = new OutlineButton();
             deleteButton.Name = "DeleteLauncherButton";
             deleteButton.Text = "一键删除启动器";
-            deleteButton.SetBounds(36, 520, 196, 52);
+            deleteButton.SetBounds(36, 558, 196, 48);
             deleteButton.Click += delegate { OpenUninstaller(); };
             Controls.Add(deleteButton);
 
@@ -286,6 +299,9 @@ namespace FastAgent
             activityStartedAt = DateTime.Now;
             lastActivityAt = activityStartedAt;
             currentActivity = "正在准备 Codex CLI 并执行完整接入";
+            activityRow.State = StepState.Running;
+            activityRow.Title = "Codex CLI 正在自动接入";
+            activityRow.Detail = currentActivity;
             RenderActivityStatus();
             activityTimer.Start();
             progressBar.Value = 2;
@@ -326,6 +342,9 @@ namespace FastAgent
                         activityTimer.Stop();
                         progressBar.Value = 100;
                         status.ForeColor = AppTheme.Success;
+                        activityRow.State = StepState.Completed;
+                        activityRow.Title = "自动接入完成";
+                        activityRow.Detail = "客户端安装、旧登录清理和连接配置均已完成。";
                         string configuredClients =
                             installChatGpt && installClaude
                                 ? "ChatGPT 和 Claude Code"
@@ -391,6 +410,11 @@ namespace FastAgent
                 activityTimer.Stop();
             }
             status.ForeColor = AppTheme.Error;
+            activityRow.State = StepState.Failed;
+            activityRow.Title = "接入未完成";
+            activityRow.Detail = String.IsNullOrWhiteSpace(message)
+                ? "操作没有完成，请重试。"
+                : message;
             status.Text = String.IsNullOrWhiteSpace(message)
                 ? "操作没有完成，请重试。"
                 : message;
@@ -416,8 +440,10 @@ namespace FastAgent
                     "，Codex CLI 仍在工作";
             }
             status.Text =
-                activity + " · 已等待 " +
+                "请保持窗口打开和网络连接 · 已等待 " +
                 FormatElapsed(now - activityStartedAt);
+            activityRow.Detail = activity;
+            activityRow.Invalidate();
         }
 
         private static string FormatElapsed(TimeSpan elapsed)
