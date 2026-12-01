@@ -4,11 +4,18 @@
 
 Mac 对照实现：`../macos/`。产品规则相同，平台桥不同。
 
+Windows 版自动下载、安装、更新和配置：
+
+- ChatGPT 桌面版 / Codex
+- Claude Code
+
+Claude Desktop、Cursor、Gemini CLI 和 Cline 当前只在 macOS 版中提供。
+
 ## 当前流程
 
 1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。登录后站点把钥匙交回 `rivo-launcher://auth`，自动创建（或复用）名为 `Rivo Launcher` 的密钥，读取 `https://api.rivoapi.ai/v1/models`，并一次接入官方 ChatGPT 和 Claude Code。安装过程会显示旋转进度、当前步骤和累计等待时间。
 2. 已有 Key 仍可在登录页展开手动粘贴后点下一步。验证时读取 `/v1/models`，不用填模型。目录里有的模型这把 Key 都能打。
-3. 官方 ChatGPT 和 Claude Code 一次写入。打开 ChatGPT 或打开 Claude Code 就是切换。
+3. 安装过程显示旋转进度、当前步骤、进度条和累计等待时间；完成后写入 ChatGPT 与 Claude Code 配置。
 4. Codex CLI 失败时回退到确定性安装与清理流程。
 5. 两个主界面都提供“一键删除启动器”。
 
@@ -45,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 - `self-test.log`：构建自检结果。
 - `setup-self-test.log`：安装程序自检结果。
 
-GitHub tag `v*` 时，Windows 包由 `windows-2022` runner 编出来，和 macOS Universal zip 挂在同一个 Release。
+提交 PR 时，Windows 包会由 `windows-2022` runner 构建并运行自检；打 `v*` tag 时才会与 macOS Universal zip 一起挂到 Release。
 
 单独跑自检：
 
