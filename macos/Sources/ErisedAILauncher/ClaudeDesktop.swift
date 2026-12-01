@@ -84,6 +84,17 @@ enum ClaudeDesktopApp {
             try? FileManager.default.removeItem(at: dmg)
             throw UserFacingError(message: "Claude Desktop 安装包中没有找到 Claude.app。")
         }
+        let signature = try ProcessRunner.run(
+            executable: "/usr/bin/codesign",
+            arguments: ["--verify", "--deep", "--strict", app.path],
+            timeout: 60
+        )
+        guard signature.exitCode == 0 else {
+            try? FileManager.default.removeItem(at: dmg)
+            throw UserFacingError(
+                message: "Claude Desktop 官方签名校验失败：\(ProcessRunner.lastUsefulLine(signature))"
+            )
+        }
 
         let destinations = [
             URL(fileURLWithPath: "/Applications/Claude.app"),

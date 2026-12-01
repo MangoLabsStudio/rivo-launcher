@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - name: Verify Claude Desktop installer
@@ -39,6 +39,7 @@ jobs:
           app="$(find "$mount_dir" -maxdepth 2 -type d -name '*.app' -print -quit)"
           test -n "$app"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist"
+          codesign --verify --deep --strict "$app"
           hdiutil detach "$mount_dir" -force >/dev/null
       - name: Build universal macOS zip
         run: ./build.sh
