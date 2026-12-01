@@ -552,6 +552,9 @@ namespace FastAgent
                     form.ClientSize.Width >= 820,
                     "simple launcher layout is too narrow");
                 Require(
+                    form.ClientSize.Height >= 680,
+                    "simple launcher layout does not leave room for installation guidance");
+                Require(
                     form.Controls.Find("DeleteLauncherButton", true).Length == 1,
                     "config window is missing one-click delete");
                 Require(
