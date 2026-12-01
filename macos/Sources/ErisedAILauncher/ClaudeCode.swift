@@ -38,6 +38,17 @@ enum ClaudeCode {
             .first { !$0.isEmpty }
     }
 
+    static func isRunning() -> Bool {
+        guard let result = try? ProcessRunner.run(
+            executable: "/usr/bin/pgrep",
+            arguments: ["-x", "claude"],
+            timeout: 2
+        ) else {
+            return false
+        }
+        return result.exitCode == 0
+    }
+
     static func open() {
         if let path = detectPath() {
             let escaped = path.replacingOccurrences(of: "\\", with: "\\\\")

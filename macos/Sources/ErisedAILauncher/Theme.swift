@@ -12,6 +12,8 @@ enum Palette {
     static let primaryText = Color(red: 18 / 255, green: 20 / 255, blue: 26 / 255)
     static let error = Color(red: 253 / 255, green: 162 / 255, blue: 155 / 255)
     static let errorSoft = Color(red: 57 / 255, green: 27 / 255, blue: 27 / 255)
+    static let warning = Color(red: 241 / 255, green: 207 / 255, blue: 120 / 255)
+    static let warningSoft = Color(red: 48 / 255, green: 40 / 255, blue: 22 / 255)
     static let success = Color(red: 155 / 255, green: 199 / 255, blue: 189 / 255)
 }
 
