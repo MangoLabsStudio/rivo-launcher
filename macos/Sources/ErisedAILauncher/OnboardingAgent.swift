@@ -242,7 +242,7 @@ enum CodexCliOnboardingAgent {
                ? "Cline is selected. Write OpenAI-compatible settings for the Cline VS Code/Cursor extension.\n"
                : "Cline is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Cline.\n")
             + (request.installClaudeDesktop
-               ? "Claude Desktop is selected. Install Claude.app from the official downloads.claude.ai DMG when missing, write Claude-3p configLibrary Erised gateway profile, keep the official Anthropic profile, set appliedId to Erised, and enable developer mode. Do not log out of the Claude.app account.\n"
+               ? "Claude Desktop is selected. Install Claude.app from the official downloads.claude.ai universal release ZIP when missing, write Claude-3p configLibrary Erised gateway profile, keep the official Anthropic profile, set appliedId to Erised, and enable developer mode. Do not log out of the Claude.app account.\n"
                : "Claude Desktop is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Claude Desktop, Claude.app or Claude-3p.\n")
 
         let logoutInstruction: String
@@ -273,8 +273,8 @@ enum CodexCliOnboardingAgent {
             installInstruction += "Do not install the Cline extension. Write Cline OpenAI settings under VS Code and Cursor globalStorage. "
         }
         if request.installClaudeDesktop {
-            let desktopURL = LauncherMirrors.claudeDesktopDMGURLs().first?.absoluteString ?? "https://downloads.claude.ai/claude-science/latest/"
-            installInstruction += "Install or update Claude Desktop from \(desktopURL) when missing. Write Claude-3p configLibrary and developer_settings.json. Keep any existing official Anthropic profile JSON. "
+            let releaseURL = LauncherMirrors.claudeDesktopReleasesURL.absoluteString
+            installInstruction += "Resolve the current Claude Desktop universal ZIP from \(releaseURL), then install Claude.app when missing. Write Claude-3p configLibrary and developer_settings.json. Keep any existing official Anthropic profile JSON. "
         }
         installInstruction += "Do not install or modify clients that are not selected.\n"
 

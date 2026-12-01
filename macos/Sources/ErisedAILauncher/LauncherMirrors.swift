@@ -52,12 +52,9 @@ enum LauncherMirrors {
         ])
     }
 
-    static func claudeDesktopDMGURLs() -> [URL] {
-        let name = isArm64 ? "mac-arm64.dmg" : "mac-x64.dmg"
-        return urls([
-            "https://downloads.claude.ai/claude-science/latest/\(name)"
-        ])
-    }
+    static let claudeDesktopReleasesURL = URL(
+        string: "https://downloads.claude.ai/releases/darwin/universal/RELEASES.json"
+    )!
 
     static func codexPackageURLs() -> [URL] {
         let asset = "codex-package-\(codexVendorTarget).tar.gz"

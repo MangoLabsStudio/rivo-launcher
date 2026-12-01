@@ -20,7 +20,7 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 - Key：钥匙串 `ai.rivo.launcher`，由 `/bin/bash` helper 读取。
 - ChatGPT：优先 `https://api.erisedai.com/launcher/macos` 的 darwin zip，官方 `persistent.oaistatic.com` 仅作备用；优先 `/Applications`，失败则 `~/Applications`。写入 `~/.codex/config.toml`，官方 ChatGPT.app 的 Codex 模式会读这份配置。
-- Claude Desktop：缺失时从 Anthropic 官方 `downloads.claude.ai` DMG 安装到 `/Applications/Claude.app`，无权限时回退到 `~/Applications/Claude.app`。写入 `~/Library/Application Support/Claude-3p/configLibrary` 的 Rivo gateway 配置，并保留一份 Anthropic 官方 profile，便于在 Claude.app 里切回去。
+- Claude Desktop：读取 Anthropic 官方 `downloads.claude.ai/releases/darwin/universal/RELEASES.json`，下载当前 Universal ZIP 并安装到 `/Applications/Claude.app`，无权限时回退到 `~/Applications/Claude.app`。写入 `~/Library/Application Support/Claude-3p/configLibrary` 的 Rivo gateway 配置，并保留一份 Anthropic 官方 profile，便于在 Claude.app 里切回去。
 - Claude Code：优先启动器镜像的 darwin-arm64 二进制，安装到 `~/.local/bin/claude`；`downloads.claude.ai` 仅作备用。
 - Codex CLI：优先启动器镜像的官方 `codex-package` 0.170.0，隔离安装在 Application Support，包含 `codex` 和 `codex-code-mode-host`；GitHub / `releases.openai.com` 仅作备用。
 - 从零安装不需要 VPN。模型调用走 `api.rivoapi.ai`。安装包镜像仍在 `api.erisedai.com/launcher/macos`。

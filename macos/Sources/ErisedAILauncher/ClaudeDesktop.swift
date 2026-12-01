@@ -29,14 +29,14 @@ enum ClaudeDesktopApp {
             return detect()
         }
 
-        let architecture = LauncherMirrors.isArm64 ? "Apple Silicon" : "Intel"
-        log("正在下载 Claude Desktop（\(architecture)）…")
-        let dmg = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Claude-\(LauncherMirrors.isArm64 ? "arm64" : "x64")-latest.dmg")
+        let release = try resolveRelease()
+        log("正在下载 Claude Desktop \(release.version)…")
+        let archive = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Claude-\(release.version).zip")
         var lastProgress = -1
         try Downloader.downloadFirst(
-            urls: LauncherMirrors.claudeDesktopDMGURLs(),
-            to: dmg,
+            urls: [release.url],
+            to: archive,
             resume: true,
             log: log
         ) { completed, total in
@@ -47,41 +47,25 @@ enum ClaudeDesktopApp {
                 log("Claude Desktop 下载进度 \(percent)%")
             }
         }
+        defer { try? FileManager.default.removeItem(at: archive) }
 
-        let mountPoint = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ClaudeDesktopMount-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
-        defer {
-            _ = try? ProcessRunner.run(
-                executable: "/usr/bin/hdiutil",
-                arguments: ["detach", mountPoint.path, "-force"],
-                timeout: 30
-            )
-            try? FileManager.default.removeItem(at: mountPoint)
-        }
-
-        let attach = try ProcessRunner.run(
-            executable: "/usr/bin/hdiutil",
-            arguments: [
-                "attach",
-                dmg.path,
-                "-nobrowse",
-                "-noautoopen",
-                "-readonly",
-                "-noverify",
-                "-mountpoint",
-                mountPoint.path
-            ],
-            timeout: 120
+        let extractRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ClaudeDesktopExtract-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: extractRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: extractRoot) }
+        let unzip = try ProcessRunner.run(
+            executable: "/usr/bin/ditto",
+            arguments: ["-x", "-k", archive.path, extractRoot.path],
+            timeout: 180
         )
-        guard attach.exitCode == 0 else {
-            try? FileManager.default.removeItem(at: dmg)
+        guard unzip.exitCode == 0 else {
+            try? FileManager.default.removeItem(at: archive)
             throw UserFacingError(
-                message: "Claude Desktop 安装包挂载失败：\(ProcessRunner.lastUsefulLine(attach))"
+                message: "Claude Desktop 安装包解压失败：\(ProcessRunner.lastUsefulLine(unzip))"
             )
         }
-        guard let app = findClaudeApp(under: mountPoint) else {
-            try? FileManager.default.removeItem(at: dmg)
+        guard let app = findClaudeApp(under: extractRoot) else {
+            try? FileManager.default.removeItem(at: archive)
             throw UserFacingError(message: "Claude Desktop 安装包中没有找到 Claude.app。")
         }
         let signature = try ProcessRunner.run(
@@ -90,7 +74,7 @@ enum ClaudeDesktopApp {
             timeout: 60
         )
         guard signature.exitCode == 0 else {
-            try? FileManager.default.removeItem(at: dmg)
+            try? FileManager.default.removeItem(at: archive)
             throw UserFacingError(
                 message: "Claude Desktop 官方签名校验失败：\(ProcessRunner.lastUsefulLine(signature))"
             )
@@ -119,7 +103,7 @@ enum ClaudeDesktopApp {
                 guard isValidBundle(at: destination) else {
                     throw UserFacingError(message: "复制后的 Claude Desktop 无法验证。")
                 }
-                try? FileManager.default.removeItem(at: dmg)
+                try? FileManager.default.removeItem(at: archive)
                 log("Claude Desktop 已安装到 \(destination.path)")
                 return ClaudeDesktopInfo(isInstalled: true, location: destination)
             } catch {
@@ -127,10 +111,66 @@ enum ClaudeDesktopApp {
                 try? FileManager.default.removeItem(at: destination)
             }
         }
-        try? FileManager.default.removeItem(at: dmg)
+        try? FileManager.default.removeItem(at: archive)
         throw UserFacingError(
             message: "Claude Desktop 自动安装失败。\(lastError?.localizedDescription ?? "")"
         )
+    }
+
+    private struct DesktopRelease {
+        var version: String
+        var url: URL
+    }
+
+    private static func resolveRelease() throws -> DesktopRelease {
+        var request = URLRequest(
+            url: LauncherMirrors.claudeDesktopReleasesURL,
+            timeoutInterval: 25
+        )
+        request.setValue(ErisedRelayAPI.productUserAgent, forHTTPHeaderField: "User-Agent")
+
+        let semaphore = DispatchSemaphore(value: 0)
+        var capturedData: Data?
+        var capturedResponse: URLResponse?
+        var capturedError: Error?
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            capturedData = data
+            capturedResponse = response
+            capturedError = error
+            semaphore.signal()
+        }.resume()
+        if semaphore.wait(timeout: .now() + 30) == .timedOut {
+            throw UserFacingError(message: "读取 Claude Desktop 版本清单超时，请检查网络后重试。")
+        }
+        if capturedError != nil {
+            throw UserFacingError(message: "无法连接 Claude Desktop 官方下载源，请检查网络后重试。")
+        }
+        guard let http = capturedResponse as? HTTPURLResponse,
+              http.statusCode == 200,
+              let data = capturedData,
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let releases = root["releases"] as? [[String: Any]]
+        else {
+            throw UserFacingError(message: "Claude Desktop 官方版本清单无法解析。")
+        }
+
+        let current = root["currentRelease"] as? String ?? ""
+        let currentReleases = releases.filter {
+            ($0["version"] as? String) == current
+        }
+        for item in (currentReleases.isEmpty ? releases : currentReleases) {
+            let version = item["version"] as? String ?? ""
+            guard let update = item["updateTo"] as? [String: Any],
+                  let rawURL = update["url"] as? String,
+                  let url = URL(string: rawURL),
+                  url.host?.lowercased() == "downloads.claude.ai",
+                  url.path.hasPrefix("/releases/darwin/universal/")
+            else {
+                continue
+            }
+            return DesktopRelease(version: version, url: url)
+        }
+        throw UserFacingError(message: "Claude Desktop 官方版本清单中没有可用的 Mac 安装包。")
     }
 
     static func isRunning() -> Bool {

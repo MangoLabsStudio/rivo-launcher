@@ -698,9 +698,14 @@ enum SelfTest {
             LauncherMirrors.codexPackageURLs().contains { $0.host == "github.com" },
             "codex official fallback"
         )
-        let desktop = LauncherMirrors.claudeDesktopDMGURLs()
-        try require(desktop.first?.host == "downloads.claude.ai", "claude desktop official dmg")
-        try require(desktop.first?.path.hasSuffix(".dmg") == true, "claude desktop dmg suffix")
+        try require(
+            LauncherMirrors.claudeDesktopReleasesURL.host == "downloads.claude.ai",
+            "claude desktop releases host"
+        )
+        try require(
+            LauncherMirrors.claudeDesktopReleasesURL.path.hasSuffix("/RELEASES.json"),
+            "claude desktop releases manifest"
+        )
     }
 
     private static func testCodexPackageFinder() throws {
