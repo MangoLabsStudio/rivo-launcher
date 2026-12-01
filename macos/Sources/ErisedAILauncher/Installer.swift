@@ -258,7 +258,7 @@ final class InstallerService {
                 apiKey: request.apiKey
             )
             if !ClaudeDesktopApp.detect().isInstalled {
-                throw UserFacingError(message: "Claude Desktop 尚未安装，配置没有完成。")
+                tools.warnings.append("Claude Desktop 尚未安装，配置已写入。安装 Claude.app 后即可使用。")
             }
             log("Claude Desktop 已写入第三方推理配置。")
         }
