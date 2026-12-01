@@ -569,6 +569,35 @@ namespace FastAgent
                     form.Controls.Find("OpenChatGptFromCompletion", true).Length == 1 &&
                     form.Controls.Find("OpenClaudeFromCompletion", true).Length == 1,
                     "completion guidance is missing client launch actions");
+                OptionCard chatGptOption = form.Controls.Find(
+                    "ChatGptOption",
+                    true)[0] as OptionCard;
+                OptionCard claudeOption = form.Controls.Find(
+                    "ClaudeCodeOption",
+                    true)[0] as OptionCard;
+                AccentButton configureButton = form.Controls.Find(
+                    "ConfigureButton",
+                    true)[0] as AccentButton;
+                Require(
+                    chatGptOption != null &&
+                    claudeOption != null &&
+                    configureButton != null,
+                    "client selection controls are incomplete");
+                chatGptOption.Checked = false;
+                claudeOption.Checked = true;
+                Require(
+                    configureButton.Text == "一键接入 Claude Code",
+                    "action button did not follow Claude-only selection");
+                chatGptOption.Checked = true;
+                claudeOption.Checked = false;
+                Require(
+                    configureButton.Text == "一键接入 ChatGPT",
+                    "action button did not follow ChatGPT-only selection");
+                chatGptOption.Checked = false;
+                Require(
+                    !configureButton.Enabled &&
+                    configureButton.Text == "请选择要接入的应用",
+                    "empty client selection was not handled");
             }
         }
 

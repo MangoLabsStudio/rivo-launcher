@@ -38,6 +38,7 @@ namespace FastAgent
         private DateTime lastActivityAt;
         private string currentActivity;
         private bool autoStarted;
+        private bool isBusy;
 
         public SimpleLauncherForm(LauncherCredentials launcherCredentials)
             : this(launcherCredentials, true)
@@ -132,6 +133,7 @@ namespace FastAgent
             card.Controls.Add(toolsHint);
 
             chatGptOption = new OptionCard();
+            chatGptOption.Name = "ChatGptOption";
             chatGptOption.Title = "ChatGPT / Codex";
             chatGptOption.Description = "";
             chatGptOption.Glyph = ToolGlyphKind.ChatGpt;
@@ -140,12 +142,15 @@ namespace FastAgent
             card.Controls.Add(chatGptOption);
 
             claudeOption = new OptionCard();
+            claudeOption.Name = "ClaudeCodeOption";
             claudeOption.Title = "Claude Code";
             claudeOption.Description = "";
             claudeOption.Glyph = ToolGlyphKind.ClaudeCode;
             claudeOption.Checked = true;
             claudeOption.SetBounds(386, 90, 338, 72);
             card.Controls.Add(claudeOption);
+            chatGptOption.CheckedChanged += delegate { HandleSelectionChanged(); };
+            claudeOption.CheckedChanged += delegate { HandleSelectionChanged(); };
 
             Label guideTitle = AppTheme.Label(
                 "开始前请注意 · Key 已由 Rivo 自动准备好",
@@ -188,10 +193,12 @@ namespace FastAgent
                 FontStyle.Bold,
                 AppTheme.Muted);
             status.SetBounds(36, 542, 748, 48);
+            status.Name = "StatusLabel";
             status.AutoEllipsis = true;
             Controls.Add(status);
 
             configureButton = new AccentButton();
+            configureButton.Name = "ConfigureButton";
             configureButton.Text = "一键接入 ChatGPT 和 Claude Code";
             configureButton.SetBounds(248, 602, 536, 48);
             configureButton.Click += delegate { StartConfiguration(); };
@@ -221,6 +228,7 @@ namespace FastAgent
                     control.MouseDown += DragWindow;
                 }
             }
+            ApplySelectionState();
         }
 
         private void BuildCompletionPanel()
@@ -295,6 +303,58 @@ namespace FastAgent
             safe.BackColor = AppTheme.Surface;
             safe.SetBounds(28, 344, 676, 32);
             completionPanel.Controls.Add(safe);
+        }
+
+        private void HandleSelectionChanged()
+        {
+            if (isBusy)
+            {
+                return;
+            }
+            ApplySelectionState();
+            string selection;
+            if (chatGptOption.Checked && claudeOption.Checked)
+            {
+                selection = "将接入 ChatGPT 和 Claude Code；两边的连接信息会分别写入。";
+                activityRow.Title = "准备接入两个应用";
+            }
+            else if (chatGptOption.Checked)
+            {
+                selection = "将只接入 ChatGPT，不会修改 Claude Code 的配置。";
+                activityRow.Title = "准备接入 ChatGPT";
+            }
+            else if (claudeOption.Checked)
+            {
+                selection = "将只接入 Claude Code，不会修改 ChatGPT 的配置。";
+                activityRow.Title = "准备接入 Claude Code";
+            }
+            else
+            {
+                selection = "请至少选择 ChatGPT 或 Claude Code。";
+                activityRow.Title = "请选择客户端";
+            }
+            status.ForeColor = chatGptOption.Checked || claudeOption.Checked
+                ? AppTheme.Muted
+                : AppTheme.Error;
+            status.Text = selection;
+            activityRow.State = StepState.Pending;
+            activityRow.Detail = selection;
+            activityRow.Invalidate();
+            progressBar.Value = 0;
+        }
+
+        private void ApplySelectionState()
+        {
+            bool hasSelection = chatGptOption.Checked || claudeOption.Checked;
+            configureButton.Enabled = !isBusy && hasSelection;
+            configureButton.Text =
+                chatGptOption.Checked && claudeOption.Checked
+                    ? "一键接入 ChatGPT 和 Claude Code"
+                    : chatGptOption.Checked
+                        ? "一键接入 ChatGPT"
+                        : claudeOption.Checked
+                            ? "一键接入 Claude Code"
+                            : "请选择要接入的应用";
         }
 
         private void StartConfiguration()
@@ -476,10 +536,11 @@ namespace FastAgent
 
         private void SetBusy(bool busy)
         {
+            isBusy = busy;
             chatGptOption.Enabled = !busy;
             claudeOption.Enabled = !busy;
-            configureButton.Enabled = !busy;
             deleteButton.Enabled = !busy;
+            ApplySelectionState();
         }
 
         private void ShowCompletionPanel(bool chatGpt, bool claudeCode)
@@ -573,7 +634,7 @@ namespace FastAgent
                 ? "操作没有完成，请重试。"
                 : message;
             progressBar.Value = 0;
-            configureButton.Text = "一键接入 ChatGPT 和 Claude Code";
+            ApplySelectionState();
         }
 
         private void RenderActivityStatus()
