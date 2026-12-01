@@ -74,9 +74,11 @@ final class Session: ObservableObject {
     @Published var loginStatus = "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。"
     @Published var installStartedAt: Date?
     @Published var installDetail = ""
+    @Published var runningWarning: String?
     var loginGeneration = 0
     private var lastOpenedLoginGeneration = -1
     private var onboardingArmed = false
+    private var runningMonitor: Timer?
 
     var officialBundleSelected: Bool {
         installChatGPT
@@ -109,6 +111,85 @@ final class Session: ObservableObject {
             return configured && officialBundleSelected
         }
         return configured && lastConfigured == selectedChoice && !officialBundleSelected
+    }
+
+    func startMonitoring() {
+        guard runningMonitor == nil else { return }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            self?.refreshRunningWarning()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        runningMonitor = timer
+        refreshRunningWarning()
+    }
+
+    func stopMonitoring() {
+        runningMonitor?.invalidate()
+        runningMonitor = nil
+    }
+
+    deinit {
+        runningMonitor?.invalidate()
+    }
+
+    func refreshRunningWarning() {
+        guard screen == .configure, !busy, !selectedMatchesConfigured else {
+            setRunningWarning(nil)
+            return
+        }
+        let next = Self.runningWarningText(
+            installChatGPT: installChatGPT,
+            installClaudeDesktop: installClaudeDesktop,
+            installClaudeCode: installClaude,
+            installCursor: installCursor,
+            chatGptRunning: installChatGPT && ChatGPTApp.isRunning(),
+            claudeDesktopRunning: installClaudeDesktop && ClaudeDesktopApp.isRunning(),
+            claudeCodeRunning: installClaude && ClaudeCode.isRunning(),
+            cursorRunning: installCursor && CursorApp.isRunning()
+        )
+        setRunningWarning(next)
+    }
+
+    static func runningWarningText(
+        installChatGPT: Bool,
+        installClaudeDesktop: Bool,
+        installClaudeCode: Bool,
+        installCursor: Bool,
+        chatGptRunning: Bool,
+        claudeDesktopRunning: Bool,
+        claudeCodeRunning: Bool,
+        cursorRunning: Bool
+    ) -> String? {
+        var names: [String] = []
+        if installChatGPT && chatGptRunning { names.append("ChatGPT / Codex") }
+        if installClaudeDesktop && claudeDesktopRunning { names.append("Claude Desktop") }
+        if installClaudeCode && claudeCodeRunning { names.append("Claude Code") }
+        if installCursor && cursorRunning { names.append("Cursor") }
+        guard !names.isEmpty else { return nil }
+        return "检测到 \(names.joined(separator: " 和 ")) 正在运行。请完全退出后再点击一键配置。"
+    }
+
+    private func setRunningWarning(_ warning: String?) {
+        guard warning != runningWarning else { return }
+        let hadWarning = runningWarning != nil
+        runningWarning = warning
+        if let warning {
+            status = warning
+            errorMessage = nil
+        } else if hadWarning && errorMessage == nil {
+            status = normalSelectionStatus
+        }
+    }
+
+    private var normalSelectionStatus: String {
+        if selectedMatchesConfigured {
+            return officialBundleSelected
+                ? "官方应用已经配好。打开 ChatGPT 或 Claude 即可切换。"
+                : "\(selectedChoice.title) 已经配好。"
+        }
+        return officialBundleSelected
+            ? "官方 ChatGPT 和 Claude 一次接入，不用配两次。"
+            : "一键配置 \(selectedChoice.title)。"
     }
 
     func restoreSavedState() {
@@ -311,16 +392,12 @@ final class Session: ObservableObject {
         }
         errorMessage = nil
         if selectedMatchesConfigured {
-            status = officialBundleSelected
-                ? "官方 ChatGPT 和 Claude 已接入。打开任一应用即可切换。"
-                : "\(choice.title) 已接入，也可以改选其他客户端。"
             progress = 1
         } else {
-            status = officialBundleSelected
-                ? "官方 ChatGPT 和 Claude 一次接入，不用配两次。"
-                : "一键配置 \(choice.title)。"
             progress = 0
         }
+        status = normalSelectionStatus
+        refreshRunningWarning()
     }
 
     func startOnboarding(force: Bool = false) {
@@ -329,6 +406,12 @@ final class Session: ObservableObject {
         let selectedCount = requestFlags.filter({ $0 }).count
         guard selectedCount == 1 || officialBundleSelected else {
             errorMessage = "请选择一个客户端。"
+            return
+        }
+        refreshRunningWarning()
+        if let runningWarning {
+            errorMessage = nil
+            status = runningWarning
             return
         }
         busy = true
@@ -426,6 +509,7 @@ final class Session: ObservableObject {
             ? "官方 ChatGPT 和 Claude 一次接入，不用配两次。"
             : "一键配置 \(selectedChoice.title)。"
         errorMessage = nil
+        refreshRunningWarning()
     }
 
     func openCodex() {
@@ -479,8 +563,12 @@ struct RootView: View {
         }
         .frame(width: 820, height: 780)
         .onAppear {
+            session.startMonitoring()
             session.restoreSavedState()
             NSApp.activate(ignoringOtherApps: true)
+        }
+        .onDisappear {
+            session.stopMonitoring()
         }
         .onOpenURL { url in
             session.applyAuthURL(url)
@@ -581,6 +669,9 @@ struct ConfigureView: View {
         if session.busy {
             return "正在接入…"
         }
+        if session.runningWarning != nil {
+            return "请先退出正在运行的应用"
+        }
         if session.officialBundleSelected {
             return "一键接入 ChatGPT 和 Claude"
         }
@@ -635,6 +726,9 @@ struct ConfigureView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
+            if let warning = session.runningWarning {
+                warningBanner(warning)
+            }
             if session.busy {
                 InstallActivityCard(session: session)
             } else {
@@ -642,7 +736,11 @@ struct ConfigureView: View {
                     .tint(Palette.accent)
                 Text(session.status)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(session.errorMessage == nil ? Palette.muted : Palette.error)
+                    .foregroundStyle(
+                        session.runningWarning != nil
+                            ? Palette.warning
+                            : (session.errorMessage == nil ? Palette.muted : Palette.error)
+                    )
                     .lineLimit(2)
             }
             if let error = session.errorMessage {
@@ -668,7 +766,7 @@ struct ConfigureView: View {
                 } else {
                     AccentButton(
                         title: configureButtonTitle,
-                        enabled: !session.busy,
+                        enabled: !session.busy && session.runningWarning == nil,
                         action: { session.startOnboarding() }
                     )
                     .frame(width: 280)
@@ -1069,4 +1167,21 @@ private func errorBanner(_ text: String) -> some View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.errorSoft)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+}
+
+private func warningBanner(_ text: String) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Palette.warning)
+            .padding(.top, 1)
+        Text(text)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Palette.warning)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Palette.warningSoft)
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 }

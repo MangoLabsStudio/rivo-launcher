@@ -34,6 +34,12 @@ enum ChatGPTApp {
         NSWorkspace.shared.open(downloadPage)
     }
 
+    static func isRunning() -> Bool {
+        NSWorkspace.shared.runningApplications.contains {
+            $0.bundleIdentifier == bundleID || $0.localizedName == "ChatGPT"
+        }
+    }
+
     static func installOrUpdate(log: @escaping (String) -> Void) throws -> ChatGPTAppInfo {
         if let current = detect().location {
             log("已检测到 ChatGPT 桌面版：\(current.path)")

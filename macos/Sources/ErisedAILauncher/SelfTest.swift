@@ -60,6 +60,7 @@ enum SelfTest {
         run("launcher auth callback") { try testAuthCallback() }
         run("system browser sign-in url") { try testSystemBrowserSignIn() }
         run("official ChatGPT/Claude switch") { try testOfficialAppSwitch() }
+        run("selected running client warnings") { try testRunningClientWarnings() }
         run("Cursor running write guard") { try testCursorRunningGuard() }
         run("complex Codex residue") { try testComplexCodexResidue() }
         run("complex Claude residue") { try testComplexClaudeResidue() }
@@ -680,6 +681,47 @@ enum SelfTest {
         } catch let error as UserFacingError {
             try require(error.message.contains("退出 Cursor"), "running guard")
         }
+    }
+
+    private static func testRunningClientWarnings() throws {
+        let unselected = Session.runningWarningText(
+            installChatGPT: false,
+            installClaudeDesktop: false,
+            installClaudeCode: true,
+            installCursor: false,
+            chatGptRunning: true,
+            claudeDesktopRunning: false,
+            claudeCodeRunning: false,
+            cursorRunning: false
+        )
+        try require(unselected == nil, "unselected running ChatGPT should not block Claude Code")
+
+        let claudeCode = Session.runningWarningText(
+            installChatGPT: false,
+            installClaudeDesktop: false,
+            installClaudeCode: true,
+            installCursor: false,
+            chatGptRunning: false,
+            claudeDesktopRunning: false,
+            claudeCodeRunning: true,
+            cursorRunning: false
+        )
+        try require(claudeCode?.contains("Claude Code") == true, "selected running Claude Code is missing")
+
+        let officialBundle = Session.runningWarningText(
+            installChatGPT: true,
+            installClaudeDesktop: true,
+            installClaudeCode: false,
+            installCursor: false,
+            chatGptRunning: false,
+            claudeDesktopRunning: true,
+            claudeCodeRunning: false,
+            cursorRunning: false
+        )
+        try require(
+            officialBundle?.contains("Claude Desktop") == true,
+            "selected running Claude Desktop is missing"
+        )
     }
 
     private static func testMirrors() throws {
