@@ -9,6 +9,7 @@ namespace FastAgent
         Running,
         Completed,
         Skipped,
+        Warning,
         Failed
     }
 
