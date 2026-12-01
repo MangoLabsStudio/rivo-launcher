@@ -503,13 +503,15 @@ namespace FastAgent
 
             string installInstruction =
                 (request.InstallChatGpt
-                    ? "Install or update ChatGPT desktop with the official OpenAI.ChatGPT package. "
+                    ? "If ChatGPT desktop is missing, install it with the official OpenAI.ChatGPT package. "
                     : "") +
                 (request.InstallClaudeCode
-                    ? "Install or update Claude Code with the official Anthropic.ClaudeCode package "
+                    ? "If Claude Code is missing, install it with the official Anthropic.ClaudeCode package "
                         + "or the official downloads.claude.ai release and run `install latest`. "
                     : "") +
-                "Do not install or modify clients that are not selected.\n";
+                "If a selected client is already installed and `--version` succeeds, preserve that " +
+                "working version during onboarding and do not download an update merely because a newer " +
+                "manifest exists. Do not install or modify clients that are not selected.\n";
 
             string configInstruction =
                 (request.InstallChatGpt

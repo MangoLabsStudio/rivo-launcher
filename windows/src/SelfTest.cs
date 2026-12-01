@@ -467,6 +467,8 @@ namespace FastAgent
                     "Claude apiKeyHelper must invoke PowerShell explicitly");
                 Require(prompt.Contains("never a bare .ps1 path"),
                     "Bare apiKeyHelper path hang guard missing");
+                Require(prompt.Contains("preserve that working version during onboarding"),
+                    "Onboarding must not replace a working installed client");
                 Require(!prompt.Contains("Configure ChatGPT Codex mode"),
                     "Claude-only onboarding must not configure Codex");
 
