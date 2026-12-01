@@ -1282,6 +1282,22 @@ namespace FastAgent
                     eventArgs.Graphics.DrawArc(arc, 9, centerY - 10, 20, 20, spin, 250);
                 }
             }
+            else if (state == StepState.Warning)
+            {
+                using (SolidBrush brush = new SolidBrush(AppTheme.WarningSoft))
+                {
+                    eventArgs.Graphics.FillEllipse(brush, 4, centerY - 15, 30, 30);
+                }
+                TextRenderer.DrawText(
+                    eventArgs.Graphics,
+                    "!",
+                    AppTheme.LargeBoldFont,
+                    new Rectangle(4, centerY - 15, 30, 30),
+                    AppTheme.Warning,
+                    TextFormatFlags.HorizontalCenter |
+                    TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPadding);
+            }
             else if (state == StepState.Failed)
             {
                 using (SolidBrush brush = new SolidBrush(AppTheme.ErrorSoft))

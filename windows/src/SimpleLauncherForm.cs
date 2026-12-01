@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -7,6 +8,17 @@ using System.Windows.Forms;
 
 namespace FastAgent
 {
+    internal sealed class LauncherSelectionUiState
+    {
+        public string ActionText;
+        public bool ActionEnabled;
+        public bool HasSelection;
+        public bool HasWarning;
+        public string StatusText;
+        public string ActivityTitle;
+        public StepState ActivityState;
+    }
+
     internal sealed class SimpleLauncherForm : Form
     {
         [DllImport("user32.dll")]
@@ -33,12 +45,14 @@ namespace FastAgent
         private OutlineButton deleteButton;
         private Thread worker;
         private System.Windows.Forms.Timer activityTimer;
+        private System.Windows.Forms.Timer selectionTimer;
         private ProgressTaskRow activityRow;
         private DateTime activityStartedAt;
         private DateTime lastActivityAt;
         private string currentActivity;
         private bool autoStarted;
         private bool isBusy;
+        private string lastSelectionRenderKey;
 
         public SimpleLauncherForm(LauncherCredentials launcherCredentials)
             : this(launcherCredentials, true)
@@ -68,6 +82,10 @@ namespace FastAgent
                 activityRow.Tick();
                 RenderActivityStatus();
             };
+            selectionTimer = new System.Windows.Forms.Timer();
+            selectionTimer.Interval = 1500;
+            selectionTimer.Tick += delegate { RefreshSelectionState(false); };
+            selectionTimer.Start();
             UiScale.Apply(this, 820, 680);
             Shown += delegate
             {
@@ -228,7 +246,7 @@ namespace FastAgent
                     control.MouseDown += DragWindow;
                 }
             }
-            ApplySelectionState();
+            RefreshSelectionState(false);
         }
 
         private void BuildCompletionPanel()
@@ -307,54 +325,117 @@ namespace FastAgent
 
         private void HandleSelectionChanged()
         {
-            if (isBusy)
+            RefreshSelectionState(true);
+        }
+
+        private void RefreshSelectionState(bool resetProgress)
+        {
+            if (isBusy || completionPanel.Visible)
             {
                 return;
             }
-            ApplySelectionState();
-            string selection;
-            if (chatGptOption.Checked && claudeOption.Checked)
+            LauncherSelectionUiState state = BuildSelectionUiState(
+                chatGptOption.Checked,
+                claudeOption.Checked,
+                chatGptOption.Checked &&
+                    IsProcessRunning("ChatGPT", "OpenAI.Codex"),
+                claudeOption.Checked && IsProcessRunning("claude"));
+            string stateKey = state.ActionText + "|" + state.StatusText;
+            if (!resetProgress && stateKey == lastSelectionRenderKey)
             {
-                selection = "将接入 ChatGPT 和 Claude Code；两边的连接信息会分别写入。";
-                activityRow.Title = "准备接入两个应用";
+                return;
             }
-            else if (chatGptOption.Checked)
+            lastSelectionRenderKey = stateKey;
+
+            configureButton.Text = state.ActionText;
+            configureButton.Enabled = state.ActionEnabled;
+            if (state.HasWarning)
             {
-                selection = "将只接入 ChatGPT，不会修改 Claude Code 的配置。";
-                activityRow.Title = "准备接入 ChatGPT";
-            }
-            else if (claudeOption.Checked)
-            {
-                selection = "将只接入 Claude Code，不会修改 ChatGPT 的配置。";
-                activityRow.Title = "准备接入 Claude Code";
+                status.ForeColor = AppTheme.Warning;
             }
             else
             {
-                selection = "请至少选择 ChatGPT 或 Claude Code。";
-                activityRow.Title = "请选择客户端";
+                status.ForeColor = state.HasSelection
+                    ? AppTheme.Muted
+                    : AppTheme.Error;
             }
-            status.ForeColor = chatGptOption.Checked || claudeOption.Checked
-                ? AppTheme.Muted
-                : AppTheme.Error;
-            status.Text = selection;
-            activityRow.State = StepState.Pending;
-            activityRow.Detail = selection;
+            status.Text = state.StatusText;
+            activityRow.State = state.ActivityState;
+            activityRow.Title = state.ActivityTitle;
+            activityRow.Detail = state.StatusText;
             activityRow.Invalidate();
-            progressBar.Value = 0;
+            if (resetProgress)
+            {
+                progressBar.Value = 0;
+            }
         }
 
-        private void ApplySelectionState()
+        internal static LauncherSelectionUiState BuildSelectionUiState(
+            bool chatGpt,
+            bool claudeCode,
+            bool chatGptRunning,
+            bool claudeCodeRunning)
         {
-            bool hasSelection = chatGptOption.Checked || claudeOption.Checked;
-            configureButton.Enabled = !isBusy && hasSelection;
-            configureButton.Text =
-                chatGptOption.Checked && claudeOption.Checked
-                    ? "一键接入 ChatGPT 和 Claude Code"
-                    : chatGptOption.Checked
-                        ? "一键接入 ChatGPT"
-                        : claudeOption.Checked
-                            ? "一键接入 Claude Code"
-                            : "请选择要接入的应用";
+            List<string> running = new List<string>();
+            if (chatGpt && chatGptRunning)
+            {
+                running.Add("ChatGPT / Codex");
+            }
+            if (claudeCode && claudeCodeRunning)
+            {
+                running.Add("Claude Code");
+            }
+
+            string summary;
+            string activityTitle;
+            if (chatGpt && claudeCode)
+            {
+                summary = "将接入 ChatGPT 和 Claude Code；两边的连接信息会分别写入。";
+                activityTitle = "准备接入两个应用";
+            }
+            else if (chatGpt)
+            {
+                summary = "将只接入 ChatGPT，不会修改 Claude Code 的配置。";
+                activityTitle = "准备接入 ChatGPT";
+            }
+            else if (claudeCode)
+            {
+                summary = "将只接入 Claude Code，不会修改 ChatGPT 的配置。";
+                activityTitle = "准备接入 Claude Code";
+            }
+            else
+            {
+                summary = "请至少选择 ChatGPT 或 Claude Code。";
+                activityTitle = "请选择客户端";
+            }
+
+            string warning = running.Count == 0
+                ? String.Empty
+                : "检测到 " + String.Join(" 和 ", running.ToArray()) +
+                    " 正在运行。请从托盘完全退出后再点击一键接入。";
+            bool hasSelection = chatGpt || claudeCode;
+            return new LauncherSelectionUiState
+            {
+                HasSelection = hasSelection,
+                HasWarning = warning.Length > 0,
+                ActionText = warning.Length > 0
+                    ? "请先退出正在运行的应用"
+                    : chatGpt && claudeCode
+                        ? "一键接入 ChatGPT 和 Claude Code"
+                        : chatGpt
+                            ? "一键接入 ChatGPT"
+                            : claudeCode
+                                ? "一键接入 Claude Code"
+                                : "请选择要接入的应用",
+                ActionEnabled = hasSelection && warning.Length == 0,
+                StatusText = warning.Length > 0 ? warning : summary,
+                ActivityTitle = warning.Length > 0
+                    ? "需要先退出客户端"
+                    : activityTitle,
+                ActivityState = warning.Length > 0
+                    ? StepState.Warning
+                    : StepState.Pending
+            };
         }
 
         private void StartConfiguration()
@@ -368,18 +449,15 @@ namespace FastAgent
                 ShowError("请至少选择 ChatGPT 或 Claude Code。");
                 return;
             }
-            if (chatGptOption.Checked &&
-                ChatGptApp.Detect().IsInstalled &&
-                IsProcessRunning("ChatGPT", "OpenAI.Codex"))
+            bool chatGptRunning =
+                chatGptOption.Checked &&
+                IsProcessRunning("ChatGPT", "OpenAI.Codex");
+            bool claudeRunning =
+                claudeOption.Checked &&
+                IsProcessRunning("claude");
+            if (chatGptRunning || claudeRunning)
             {
-                ShowError("请先从托盘完全退出 ChatGPT / Codex，再点击一键接入。");
-                return;
-            }
-            if (claudeOption.Checked &&
-                !String.IsNullOrWhiteSpace(ToolLocator.FindClaude()) &&
-                IsProcessRunning("claude"))
-            {
-                ShowError("请先关闭 Claude Code，再点击一键接入。");
+                RefreshSelectionState(true);
                 return;
             }
 
@@ -540,7 +618,15 @@ namespace FastAgent
             chatGptOption.Enabled = !busy;
             claudeOption.Enabled = !busy;
             deleteButton.Enabled = !busy;
-            ApplySelectionState();
+            if (busy)
+            {
+                selectionTimer.Stop();
+            }
+            else
+            {
+                selectionTimer.Start();
+                RefreshSelectionState(false);
+            }
         }
 
         private void ShowCompletionPanel(bool chatGpt, bool claudeCode)
@@ -565,6 +651,7 @@ namespace FastAgent
             }
             completionPanel.Visible = true;
             completionPanel.BringToFront();
+            selectionTimer.Stop();
             deleteButton.BringToFront();
             status.BringToFront();
         }
@@ -634,7 +721,6 @@ namespace FastAgent
                 ? "操作没有完成，请重试。"
                 : message;
             progressBar.Value = 0;
-            ApplySelectionState();
         }
 
         private void RenderActivityStatus()
@@ -715,6 +801,10 @@ namespace FastAgent
             if (activityTimer != null)
             {
                 activityTimer.Stop();
+            }
+            if (selectionTimer != null)
+            {
+                selectionTimer.Stop();
             }
             base.OnFormClosing(eventArgs);
         }

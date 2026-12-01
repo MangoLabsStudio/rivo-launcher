@@ -569,35 +569,54 @@ namespace FastAgent
                     form.Controls.Find("OpenChatGptFromCompletion", true).Length == 1 &&
                     form.Controls.Find("OpenClaudeFromCompletion", true).Length == 1,
                     "completion guidance is missing client launch actions");
-                OptionCard chatGptOption = form.Controls.Find(
-                    "ChatGptOption",
-                    true)[0] as OptionCard;
-                OptionCard claudeOption = form.Controls.Find(
-                    "ClaudeCodeOption",
-                    true)[0] as OptionCard;
-                AccentButton configureButton = form.Controls.Find(
-                    "ConfigureButton",
-                    true)[0] as AccentButton;
                 Require(
-                    chatGptOption != null &&
-                    claudeOption != null &&
-                    configureButton != null,
+                    form.Controls.Find("ChatGptOption", true).Length == 1 &&
+                    form.Controls.Find("ClaudeCodeOption", true).Length == 1 &&
+                    form.Controls.Find("ConfigureButton", true).Length == 1,
                     "client selection controls are incomplete");
-                chatGptOption.Checked = false;
-                claudeOption.Checked = true;
+                LauncherSelectionUiState claudeOnly =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        false,
+                        true,
+                        true,
+                        false);
                 Require(
-                    configureButton.Text == "一键接入 Claude Code",
-                    "action button did not follow Claude-only selection");
-                chatGptOption.Checked = true;
-                claudeOption.Checked = false;
+                    claudeOnly.ActionEnabled &&
+                    !claudeOnly.HasWarning &&
+                    claudeOnly.ActionText == "一键接入 Claude Code",
+                    "unselected running ChatGPT incorrectly blocked Claude-only setup");
+                LauncherSelectionUiState chatGptOnly =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        true,
+                        false,
+                        false,
+                        true);
                 Require(
-                    configureButton.Text == "一键接入 ChatGPT",
-                    "action button did not follow ChatGPT-only selection");
-                chatGptOption.Checked = false;
+                    chatGptOnly.ActionEnabled &&
+                    !chatGptOnly.HasWarning &&
+                    chatGptOnly.ActionText == "一键接入 ChatGPT",
+                    "unselected running Claude incorrectly blocked ChatGPT-only setup");
+                LauncherSelectionUiState empty =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        false,
+                        false,
+                        false,
+                        false);
                 Require(
-                    !configureButton.Enabled &&
-                    configureButton.Text == "请选择要接入的应用",
+                    !empty.ActionEnabled &&
+                    empty.ActionText == "请选择要接入的应用",
                     "empty client selection was not handled");
+                LauncherSelectionUiState runningSelected =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        true,
+                        true,
+                        true,
+                        false);
+                Require(
+                    runningSelected.HasWarning &&
+                    !runningSelected.ActionEnabled &&
+                    runningSelected.StatusText.Contains("ChatGPT / Codex"),
+                    "selected running client warning was not shown");
             }
         }
 
