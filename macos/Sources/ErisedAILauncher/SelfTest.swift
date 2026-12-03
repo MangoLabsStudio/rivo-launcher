@@ -52,8 +52,12 @@ enum SelfTest {
         run("Cursor OpenAI override") { try testCursorSettings() }
         run("Gemini CLI OpenAI env") { try testGeminiSettings() }
         run("Cline OpenAI settings") { try testClineSettings() }
+        run("community harness settings") { try testCommunityHarnessSettings() }
         run("Claude Desktop 3P library") { try testClaudeDesktopSettings() }
         run("exclusive client configure") { try testExclusiveInstallerConfigure() }
+        run("client selection toggles") { try testClientSelectionToggles() }
+        run("language catalog") { try testLanguageCatalog() }
+        run("direct install URLs") { try testDirectInstallURLs() }
         run("exclusive client prompts") { try testExclusivePrompts() }
         run("model catalog pickers") { try testModelPickers() }
         run("console mint parse") { try testConsoleMint() }
@@ -170,6 +174,10 @@ enum SelfTest {
         try require(prompt.contains("Cursor is NOT selected"), "cursor excluded")
         try require(prompt.contains("Gemini CLI is NOT selected"), "gemini excluded")
         try require(prompt.contains("Cline is NOT selected"), "cline excluded")
+        try require(prompt.contains("OpenCode is NOT selected"), "opencode excluded")
+        try require(prompt.contains("T3 Code is NOT selected"), "t3 excluded")
+        try require(prompt.contains("Kilo Code is NOT selected"), "kilo excluded")
+        try require(prompt.contains("Custom client is NOT selected"), "custom excluded")
         try require(prompt.contains("Claude Desktop is NOT selected"), "desktop excluded")
     }
 
@@ -214,9 +222,127 @@ enum SelfTest {
         let text = try String(contentsOf: GeminiCLI.settingsURL(), encoding: .utf8)
         try require(text.contains("OPENAI_BASE_URL"), "gemini base")
         try require(text.contains("https://api.erisedai.com/v1"), "gemini url")
+        try require(text.contains("GOOGLE_GEMINI_BASE_URL"), "gemini native base")
+        try require(text.contains("https://api.erisedai.com\""), "gemini origin without /v1")
+        try require(text.contains("gemini-api-key"), "gemini auth type")
+        try require(!text.contains("selectedType\": \"openai"), "gemini no openai selectedType")
+        try require(!text.contains("selectedAuthType\": \"openai"), "gemini no openai selectedAuthType")
         try require(!text.contains("OPENAI_API_KEY"), "gemini no plaintext key")
+        try require(!text.contains("GEMINI_API_KEY"), "gemini settings no key")
         let wrapper = try String(contentsOf: GeminiCLI.wrapperURL(), encoding: .utf8)
         try require(wrapper.contains("/bin/bash"), "gemini helper")
+        try require(wrapper.contains("rivo-launcher-gemini-wrapper"), "gemini wrapper marker")
+        try require(wrapper.contains("GEMINI_API_KEY"), "gemini wrapper key")
+        try require(wrapper.contains("GOOGLE_GEMINI_BASE_URL"), "gemini wrapper origin")
+        try require(wrapper.contains("command -v gemini"), "gemini runtime resolve")
+        try require(!wrapper.contains("exec \"gemini\""), "gemini wrapper no bare exec")
+        let envText = try String(contentsOf: GeminiCLI.envFileURL(), encoding: .utf8)
+        try require(envText.contains("GOOGLE_GEMINI_BASE_URL"), "gemini dotenv origin")
+        try require(envText.contains("https://api.erisedai.com"), "gemini dotenv url")
+        let qwen = try String(contentsOf: GeminiCLI.qwenSettingsURL(), encoding: .utf8)
+        try require(qwen.contains("OPENAI_BASE_URL"), "qwen openai base")
+        try require(!qwen.contains("OPENAI_API_KEY"), "qwen no plaintext key")
+    }
+
+    private static func testCommunityHarnessSettings() throws {
+        try OpenCodeApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            gptModel: "gpt-6.1-sol",
+            claudeModel: "claude-sonnet-5",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let opencode = try String(contentsOf: OpenCodeApp.configURL(), encoding: .utf8)
+        try require(opencode.contains("\"provider\""), "opencode v1")
+        try require(opencode.contains("\"providers\""), "opencode v2")
+        try require(opencode.contains("https://api.erisedai.com/v1"), "opencode url")
+        try require(opencode.contains("gpt-6.1-sol"), "opencode gpt")
+
+        try T3CodeApp.applyRelay(
+            anthropicOrigin: "https://api.erisedai.com",
+            openAIBase: "https://api.erisedai.com/v1",
+            gptModel: "gpt-6.1-sol",
+            claudeModel: "claude-sonnet-5",
+            apiKey: "sk-fastagent-self-test-1234567890",
+            helperPath: AppPaths.clientHelper,
+            includeOpenCode: true
+        )
+        let t3 = try String(contentsOf: T3CodeApp.settingsURL(), encoding: .utf8)
+        try require(t3.contains("\"rivo-claude\""), "t3 claude instance")
+        try require(t3.contains("\"rivo-codex\""), "t3 codex instance")
+        try require(t3.contains("\"rivo-opencode\""), "t3 opencode instance")
+        try require(t3.contains("claudeAgent"), "t3 claude driver")
+        try require(t3.contains("ANTHROPIC_AUTH_TOKEN"), "t3 claude token")
+        try require(t3.contains(".codex-rivo"), "t3 isolated codex home")
+        let t3Codex = try String(
+            contentsOf: T3CodeApp.rivoCodexHome().appendingPathComponent("config.toml"),
+            encoding: .utf8
+        )
+        try require(t3Codex.contains("https://api.erisedai.com/v1"), "t3 codex url")
+
+        try KiloCodeApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            model: "gpt-6.1-sol",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let kilo = try String(contentsOf: KiloCodeApp.settingsURLs()[0], encoding: .utf8)
+        try require(kilo.contains("openAiBaseUrl"), "kilo url field")
+        try require(kilo.contains("https://api.erisedai.com/v1"), "kilo origin")
+        try require(kilo.contains("kilocode.kilo-code") || KiloCodeApp.settingsURLs()[0].path.contains("kilocode.kilo-code"), "kilo path")
+
+        try CrushApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            gptModel: "gpt-6.1-sol",
+            claudeModel: "claude-sonnet-5",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let crush = try String(contentsOf: CrushApp.configURL(), encoding: .utf8)
+        try require(crush.contains("openai-compat"), "crush type")
+        try require(crush.contains("https://api.erisedai.com/v1"), "crush url")
+
+        try AiderApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            model: "gpt-6.1-sol",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let aider = try String(contentsOf: AiderApp.configURL(), encoding: .utf8)
+        try require(aider.contains("openai-api-base: https://api.erisedai.com/v1"), "aider base")
+        try require(!aider.contains("openai-api-base: \""), "aider base unquoted")
+        try require(aider.contains("model: openai/gpt-6.1-sol"), "aider model")
+        try require(!RelayConfigIO.needsYAMLQuotes("https://api.erisedai.com/v1"), "url yaml plain")
+        try require(!RelayConfigIO.needsYAMLQuotes("openai/gpt-6.1-sol"), "model yaml plain")
+        try require(RelayConfigIO.needsYAMLQuotes("a: b"), "colon-space quoted")
+
+        try ContinueApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            gptModel: "gpt-6.1-sol",
+            claudeModel: "claude-sonnet-5",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let cont = try String(contentsOf: ContinueApp.configURL(), encoding: .utf8)
+        try require(cont.contains("apiBase: https://api.erisedai.com/v1"), "continue base")
+        try require(cont.contains("useResponsesApi: false"), "continue chat completions")
+
+        try RooCodeApp.applyRelay(
+            baseURL: "https://api.erisedai.com/v1",
+            model: "gpt-6.1-sol",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let roo = try String(contentsOf: RooCodeApp.settingsURLs()[0], encoding: .utf8)
+        try require(roo.contains("openAiBaseUrl"), "roo url field")
+        try require(roo.contains("https://api.erisedai.com/v1"), "roo origin")
+
+        try GooseApp.applyRelay(
+            origin: "https://api.erisedai.com",
+            baseURL: "https://api.erisedai.com/v1",
+            gptModel: "gpt-6.1-sol",
+            claudeModel: "claude-sonnet-5",
+            apiKey: "sk-fastagent-self-test-1234567890"
+        )
+        let goose = try String(contentsOf: GooseApp.configURL(), encoding: .utf8)
+        try require(goose.contains("GOOSE_PROVIDER: rivo"), "goose provider")
+        let provider = try String(contentsOf: GooseApp.providerURL(), encoding: .utf8)
+        try require(provider.contains("openai"), "goose engine")
+        try require(provider.contains("https://api.erisedai.com/v1"), "goose url")
     }
 
     private static func testClineSettings() throws {
@@ -271,6 +397,10 @@ enum SelfTest {
         try require(
             ErisedRelayAPI.preferredGPTModel(in: ["other"]) == ErisedRelayAPI.defaultClientModel,
             "gpt fallback"
+        )
+        try require(
+            ErisedRelayAPI.preferredGeminiModel(in: ["gpt-6.1-sol", "gemini-3.8-flash", "gemini-2.5-pro"]) == "gemini-3.8-flash",
+            "prefer gemini 3.8"
         )
     }
 
@@ -386,7 +516,11 @@ enum SelfTest {
         desktop: Bool = false,
         cursor: Bool = false,
         gemini: Bool = false,
-        cline: Bool = false
+        cline: Bool = false,
+        opencode: Bool = false,
+        t3: Bool = false,
+        kilo: Bool = false,
+        customClient: String = ""
     ) -> InstallRequest {
         InstallRequest(
             apiKey: "sk-fastagent-self-test-1234567890",
@@ -399,6 +533,10 @@ enum SelfTest {
             installCursor: cursor,
             installGemini: gemini,
             installCline: cline,
+            installOpenCode: opencode,
+            installT3: t3,
+            installKilo: kilo,
+            customClient: customClient,
             useCustomRelay: false,
             relayBaseUrl: ErisedRelayAPI.defaultOrigin,
             relayModel: ErisedRelayAPI.defaultClientModel,
@@ -423,25 +561,126 @@ enum SelfTest {
         try body()
     }
 
+    private static func testLanguageCatalog() throws {
+        let original = L10n.shared.language
+        L10n.shared.language = .english
+        try require(L10n.shared.t("access.title") == "Sign in to Rivo", "en title")
+        try require(L10n.shared.t("configure.title") == "Choose clients", "en configure")
+        try require(L10n.shared.t("configure.custom") == "Other client", "en custom")
+        try require(L10n.shared.join(["ChatGPT", "Cursor"]) == "ChatGPT and Cursor", "en join")
+        L10n.shared.language = .chinese
+        try require(L10n.shared.t("access.title") == "登录 Rivo", "zh title")
+        try require(L10n.shared.t("configure.custom") == "其他客户端", "zh custom")
+        try require(L10n.shared.join(["ChatGPT", "Cursor"]) == "ChatGPT 和 Cursor", "zh join")
+        try require(L10n.shared.t("step.install.cursor") == "正在下载 Cursor", "zh cursor install")
+        L10n.shared.language = original
+    }
+
+    private static func testDirectInstallURLs() throws {
+        let json: [String: Any] = [
+            "downloadUrl": "https://downloads.cursor.com/production/abc123/darwin/arm64/GrokBuild-darwin-arm64.dmg",
+            "version": "3.32.24",
+            "commitSha": "35373c21b6adbc9abeeaff77fdc78e2c008ba8a2"
+        ]
+        let url = try DirectInstall.cursorDMGURL(from: json, arch: "arm64")
+        try require(url.absoluteString.contains("Cursor-darwin-arm64.dmg"), "cursor dmg name")
+        try require(!url.absoluteString.contains("GrokBuild"), "rewrite grokbuild")
+        try require(
+            url.absoluteString.contains("35373c21b6adbc9abeeaff77fdc78e2c008ba8a2"),
+            "cursor commit"
+        )
+        try require(
+            DirectInstall.opencodeZipURL().absoluteString.contains("opencode-darwin-"),
+            "opencode zip"
+        )
+        try require(
+            DirectInstall.githubLatestReleaseURL(repo: "pingdotgg/t3code")
+                .absoluteString.contains("pingdotgg/t3code/releases/latest"),
+            "t3 release api"
+        )
+        try require(
+            DirectInstall.marketplaceVSIX(publisher: "saoudrizwan", extensionName: "claude-dev")
+                .absoluteString.contains("vspackage"),
+            "cline vsix"
+        )
+
+        let plain = AppPaths.homeDirectory.appendingPathComponent("plain-vsix.txt")
+        try "hello-vsix".write(to: plain, atomically: true, encoding: .utf8)
+        let gz = AppPaths.homeDirectory.appendingPathComponent("plain-vsix.txt.gz")
+        try? FileManager.default.removeItem(at: gz)
+        let gzip = try ProcessRunner.run(
+            executable: "/usr/bin/gzip",
+            arguments: ["-kf", plain.path],
+            timeout: 10
+        )
+        try require(gzip.exitCode == 0, "gzip")
+        try require(Downloader.isGzip(gz), "gzip magic")
+        let unpacked = try DirectInstall.gunzipIfNeeded(gz)
+        let text = try String(contentsOf: unpacked, encoding: .utf8)
+        try require(text.contains("hello-vsix"), "gunzip body")
+    }
+
+    private static func testClientSelectionToggles() throws {
+        let session = Session()
+        try require(session.isSelected(.codex), "default chatgpt")
+        try require(session.isSelected(.claudeDesktop), "default desktop")
+        try require(!session.isSelected(.claude), "default no claude code")
+        try require(!session.isSelected(.cursor), "default no cursor")
+
+        session.selectClient(.codex)
+        try require(!session.isSelected(.codex), "chatgpt toggles off")
+        try require(session.isSelected(.claudeDesktop), "desktop stays on")
+
+        session.selectClient(.cursor)
+        try require(session.isSelected(.cursor), "cursor toggles on")
+        try require(session.isSelected(.claudeDesktop), "desktop still on with cursor")
+        try require(!session.isSelected(.codex), "chatgpt still off")
+
+        session.selectClient(.claude)
+        try require(session.isSelected(.claude), "claude code independent")
+        try require(session.isSelected(.cursor), "cursor still on")
+        try require(session.selectedChoices.contains(.claudeDesktop), "multi-select keeps desktop")
+        try require(!session.officialBundleSelected, "mixed combo is not the official pair")
+
+        session.selectClient(.opencode)
+        session.selectClient(.t3)
+        try require(session.isSelected(.opencode), "opencode independent")
+        try require(session.isSelected(.t3), "t3 independent")
+        try require(!session.officialBundleSelected, "t3 combo is not the official pair")
+
+        session.selectClient(.kilo)
+        try require(session.isSelected(.kilo), "kilo independent")
+        session.customClient = "Windsurf"
+        try require(session.hasCustomClient, "custom counts as selection")
+        session.customClient = "  "
+        try require(!session.hasCustomClient, "whitespace custom ignored")
+    }
+
     private static func testExclusiveInstallerConfigure() throws {
         let installer = InstallerService { _ in }
-        do {
-            _ = try installer.applyConfiguration(exclusiveRequest(chatgpt: true, claude: true))
-            throw UserFacingError(message: "xor should fail")
-        } catch let error as UserFacingError {
-            try require(error.message == "请选择一个客户端。", "xor message")
-        }
         do {
             _ = try installer.applyConfiguration(exclusiveRequest())
             throw UserFacingError(message: "empty should fail")
         } catch let error as UserFacingError {
-            try require(error.message == "请选择一个客户端。", "empty message")
+            try require(error.message == L10n.shared.t("err.select.one"), "empty message")
         }
-        do {
+
+        try withIsolatedHome("chatgpt-cursor") {
             _ = try installer.applyConfiguration(exclusiveRequest(chatgpt: true, cursor: true))
-            throw UserFacingError(message: "chatgpt+cursor should fail")
-        } catch let error as UserFacingError {
-            try require(error.message == "请选择一个客户端。", "chatgpt cursor xor")
+            try require(
+                FileManager.default.fileExists(
+                    atPath: AppPaths.homeDirectory.appendingPathComponent(".codex/config.toml").path
+                ),
+                "combo writes chatgpt"
+            )
+            try require(
+                FileManager.default.fileExists(atPath: CursorSettingsStore.databaseURL().path),
+                "combo writes cursor"
+            )
+            try require(
+                !FileManager.default.fileExists(atPath: ClaudeSettingsStore.settingsURL().path),
+                "combo skips claude code"
+            )
         }
 
         try withIsolatedHome("codex-only") {
@@ -484,9 +723,62 @@ enum SelfTest {
             _ = try installer.applyConfiguration(exclusiveRequest(gemini: true))
             let text = try String(contentsOf: GeminiCLI.settingsURL(), encoding: .utf8)
             try require(text.contains("OPENAI_BASE_URL"), "gemini env")
+            try require(text.contains("GOOGLE_GEMINI_BASE_URL"), "gemini native env")
+            try require(text.contains("gemini-api-key"), "gemini auth")
             try require(!text.contains("OPENAI_API_KEY"), "gemini no key")
             try require(FileManager.default.isExecutableFile(atPath: GeminiCLI.wrapperURL().path), "gemini wrapper")
+            let envText = try String(contentsOf: GeminiCLI.envFileURL(), encoding: .utf8)
+            try require(envText.contains("GOOGLE_GEMINI_BASE_URL"), "gemini dotenv")
+            try require(envText.contains("GEMINI_API_KEY"), "gemini dotenv key name")
             try require(!FileManager.default.fileExists(atPath: CursorSettingsStore.databaseURL().path), "gemini no cursor")
+        }
+        try withIsolatedHome("opencode-only") {
+            _ = try installer.applyConfiguration(exclusiveRequest(opencode: true))
+            let text = try String(contentsOf: OpenCodeApp.configURL(), encoding: .utf8)
+            try require(text.contains("https://api.rivoapi.ai/v1"), "opencode origin")
+            try require(!FileManager.default.fileExists(atPath: GeminiCLI.settingsURL().path), "opencode no gemini")
+            try require(!FileManager.default.fileExists(atPath: T3CodeApp.settingsURL().path), "opencode no t3")
+        }
+        try withIsolatedHome("t3-only") {
+            _ = try installer.applyConfiguration(exclusiveRequest(t3: true))
+            let text = try String(contentsOf: T3CodeApp.settingsURL(), encoding: .utf8)
+            try require(text.contains("\"rivo-claude\""), "t3 settings claude")
+            try require(text.contains("\"rivo-codex\""), "t3 settings codex")
+            try require(!text.contains("\"rivo-opencode\""), "t3 no opencode instance")
+            try require(
+                FileManager.default.fileExists(
+                    atPath: T3CodeApp.rivoCodexHome().appendingPathComponent("config.toml").path
+                ),
+                "t3 isolated codex"
+            )
+            try require(
+                !FileManager.default.fileExists(
+                    atPath: AppPaths.homeDirectory.appendingPathComponent(".codex/config.toml").path
+                ),
+                "t3 no default codex"
+            )
+            try require(!FileManager.default.fileExists(atPath: OpenCodeApp.configURL().path), "t3 no opencode")
+            try require(!FileManager.default.fileExists(atPath: GeminiCLI.settingsURL().path), "t3 no gemini")
+        }
+        try withIsolatedHome("t3-opencode") {
+            _ = try installer.applyConfiguration(exclusiveRequest(opencode: true, t3: true))
+            let t3 = try String(contentsOf: T3CodeApp.settingsURL(), encoding: .utf8)
+            try require(t3.contains("\"rivo-opencode\""), "combo t3 opencode instance")
+            let openCode = try String(contentsOf: OpenCodeApp.configURL(), encoding: .utf8)
+            try require(openCode.contains("\"provider\""), "combo opencode v1")
+            try require(openCode.contains("\"providers\""), "combo opencode v2")
+            try require(
+                FileManager.default.fileExists(
+                    atPath: T3CodeApp.rivoCodexHome().appendingPathComponent("config.toml").path
+                ),
+                "combo isolated codex"
+            )
+            try require(
+                !FileManager.default.fileExists(
+                    atPath: AppPaths.homeDirectory.appendingPathComponent(".codex/config.toml").path
+                ),
+                "combo no default codex"
+            )
         }
         try withIsolatedHome("cline-only") {
             _ = try installer.applyConfiguration(exclusiveRequest(cline: true))
@@ -497,6 +789,17 @@ enum SelfTest {
             }
             try require(!FileManager.default.fileExists(atPath: GeminiCLI.settingsURL().path), "cline no gemini")
         }
+        try withIsolatedHome("kilo-only") {
+            _ = try installer.applyConfiguration(exclusiveRequest(kilo: true))
+            let text = try String(contentsOf: KiloCodeApp.settingsURLs()[0], encoding: .utf8)
+            try require(text.contains("openAiBaseUrl"), "kilo url field")
+            try require(text.contains("\(ErisedRelayAPI.defaultOrigin)/v1"), "kilo origin")
+            try require(!FileManager.default.fileExists(atPath: ClineApp.settingsURLs()[0].path), "kilo no cline")
+        }
+        let customOnly = exclusiveRequest(customClient: "Windsurf")
+        try require(customOnly.allowsConfiguration, "custom allows configure")
+        try require(customOnly.hasCustomClient, "custom selected")
+        try require(!exclusiveRequest(customClient: "  ").allowsConfiguration, "blank custom rejected")
     }
 
     private static func testExclusivePrompts() throws {
@@ -529,6 +832,46 @@ enum SelfTest {
         try require(cline.contains("Cline only"), "cline selected")
         try require(cline.contains("Gemini CLI is NOT selected"), "cline excludes gemini")
 
+        let opencode = CodexCliOnboardingAgent.buildPrompt(
+            request: exclusiveRequest(opencode: true),
+            backupRoot: AppPaths.backupsRoot,
+            workRoot: AppPaths.homeDirectory,
+            clientTokenHelperPath: AppPaths.clientHelper
+        )
+        try require(opencode.contains("OpenCode only"), "opencode selected")
+        try require(opencode.contains("provider (1.x) and providers (2.x)"), "opencode config instruction")
+        try require(opencode.contains("T3 Code is NOT selected"), "opencode excludes t3")
+
+        let t3 = CodexCliOnboardingAgent.buildPrompt(
+            request: exclusiveRequest(t3: true),
+            backupRoot: AppPaths.backupsRoot,
+            workRoot: AppPaths.homeDirectory,
+            clientTokenHelperPath: AppPaths.clientHelper
+        )
+        try require(t3.contains("T3 Code only"), "t3 selected")
+        try require(t3.contains("providerInstances"), "t3 config instruction")
+        try require(t3.contains("~/.codex-rivo"), "t3 isolated codex")
+        try require(t3.contains("OpenCode is NOT selected"), "t3 excludes opencode")
+
+        let kilo = CodexCliOnboardingAgent.buildPrompt(
+            request: exclusiveRequest(kilo: true),
+            backupRoot: AppPaths.backupsRoot,
+            workRoot: AppPaths.homeDirectory,
+            clientTokenHelperPath: AppPaths.clientHelper
+        )
+        try require(kilo.contains("Kilo Code only"), "kilo selected")
+        try require(kilo.contains("Kilo Code is selected"), "kilo scope")
+        try require(kilo.contains("Custom client is NOT selected"), "kilo excludes custom")
+
+        let custom = CodexCliOnboardingAgent.buildCustomOnlyPrompt(
+            request: exclusiveRequest(customClient: "Windsurf"),
+            backupRoot: AppPaths.backupsRoot,
+            clientTokenHelperPath: AppPaths.clientHelper
+        )
+        try require(custom.contains("Configure only this custom coding client: Windsurf"), "custom only")
+        try require(custom.contains("Do not install, update, log out, clean, start, or rewrite ChatGPT"), "custom skips known")
+        try require(custom.contains("Kilo Code"), "custom skips kilo")
+
         let desktop = CodexCliOnboardingAgent.buildPrompt(
             request: exclusiveRequest(desktop: true),
             backupRoot: AppPaths.backupsRoot,
@@ -549,6 +892,18 @@ enum SelfTest {
         )
         try require(official.contains("ChatGPT desktop and Claude Desktop"), "official bundle selected")
         try require(official.contains("Codex/ChatGPT is selected") || official.contains("ChatGPT desktop"), "bundle includes chatgpt")
+
+        let mixed = CodexCliOnboardingAgent.buildPrompt(
+            request: exclusiveRequest(chatgpt: true, cursor: true),
+            backupRoot: AppPaths.backupsRoot,
+            workRoot: AppPaths.homeDirectory,
+            clientTokenHelperPath: AppPaths.clientHelper
+        )
+        try require(mixed.contains("ChatGPT desktop and Cursor"), "mixed summary")
+        try require(mixed.contains("Codex/ChatGPT is selected"), "mixed includes chatgpt")
+        try require(mixed.contains("Cursor is selected"), "mixed includes cursor")
+        try require(mixed.contains("Claude Code is NOT selected"), "mixed skips claude code")
+        try require(mixed.contains("Claude Desktop is NOT selected"), "mixed skips desktop")
     }
 
     private static func testOfficialAppSwitch() throws {
@@ -679,7 +1034,7 @@ enum SelfTest {
             )
             throw UserFacingError(message: "running Cursor should block writes")
         } catch let error as UserFacingError {
-            try require(error.message.contains("退出 Cursor"), "running guard")
+            try require(error.message.contains("Cursor"), "running guard")
         }
     }
 

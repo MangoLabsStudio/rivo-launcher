@@ -60,6 +60,8 @@ namespace FastAgent
         private Label deepSeekDot;
         private OptionCard chatGptOption;
         private OptionCard claudeOption;
+        private OptionCard openCodeOption;
+        private OptionCard t3Option;
         private AccentButton installUpdateButton;
         private AccentButton onboardButton;
         private OutlineButton configureButton;
@@ -499,7 +501,7 @@ namespace FastAgent
             keyCard.Controls.Add(configHint);
 
             CardPanel optionsCard = new CardPanel();
-            optionsCard.SetBounds(54, 154, 912, 166);
+            optionsCard.SetBounds(54, 154, 912, 258);
             setupPanel.Controls.Add(optionsCard);
 
             Label optionsTitle = AppTheme.Label(
@@ -534,8 +536,24 @@ namespace FastAgent
             claudeOption.SetBounds(464, 56, 426, 92);
             optionsCard.Controls.Add(claudeOption);
 
+            openCodeOption = new OptionCard();
+            openCodeOption.Title = "OpenCode";
+            openCodeOption.Description = "opencode · OpenAI 兼容 CLI";
+            openCodeOption.Glyph = ToolGlyphKind.OpenCode;
+            openCodeOption.Checked = false;
+            openCodeOption.SetBounds(22, 154, 426, 92);
+            optionsCard.Controls.Add(openCodeOption);
+
+            t3Option = new OptionCard();
+            t3Option.Title = "T3 Code";
+            t3Option.Description = "t3 · 驱动 Claude / Codex / OpenCode";
+            t3Option.Glyph = ToolGlyphKind.T3;
+            t3Option.Checked = false;
+            t3Option.SetBounds(464, 154, 426, 92);
+            optionsCard.Controls.Add(t3Option);
+
             CardPanel installCard = new CardPanel();
-            installCard.SetBounds(54, 336, 912, 132);
+            installCard.SetBounds(54, 428, 912, 132);
             setupPanel.Controls.Add(installCard);
 
             Label installTitle = AppTheme.Label(
@@ -1454,6 +1472,8 @@ namespace FastAgent
                 : launcherCredentials.RelayModel;
             request.InstallChatGpt = chatGptOption.Checked;
             request.InstallClaudeCode = claudeOption.Checked;
+            request.InstallOpenCode = openCodeOption.Checked;
+            request.InstallT3 = t3Option.Checked;
             request.ConnectionKind = connectionKind;
             request.UseCustomRelay = useCustomRelay;
             request.RelayBaseUrl = relayUrl;
@@ -1618,6 +1638,8 @@ namespace FastAgent
                 !installing && claudeAvailable;
             chatGptOption.Enabled = !installing;
             claudeOption.Enabled = !installing;
+            openCodeOption.Enabled = !installing;
+            t3Option.Enabled = !installing;
             erisedMode.Enabled = !installing;
             deepSeekMode.Enabled = !installing;
             relayMode.Enabled = !installing;

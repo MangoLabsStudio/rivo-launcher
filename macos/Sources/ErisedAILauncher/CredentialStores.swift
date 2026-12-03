@@ -60,7 +60,11 @@ enum ConnectionProfileStore {
             installClaudeDesktop: root["install_claude_desktop"] as? Bool ?? false,
             installCursor: root["install_cursor"] as? Bool ?? false,
             installGemini: root["install_gemini"] as? Bool ?? false,
-            installCline: root["install_cline"] as? Bool ?? false
+            installCline: root["install_cline"] as? Bool ?? false,
+            installOpenCode: root["install_opencode"] as? Bool ?? false,
+            installT3: root["install_t3"] as? Bool ?? false,
+            installKilo: root["install_kilo"] as? Bool ?? false,
+            customClient: root["custom_client"] as? String ?? ""
         )
     }
 
@@ -78,7 +82,11 @@ enum ConnectionProfileStore {
             "install_claude_desktop": profile.installClaudeDesktop,
             "install_cursor": profile.installCursor,
             "install_gemini": profile.installGemini,
-            "install_cline": profile.installCline
+            "install_cline": profile.installCline,
+            "install_opencode": profile.installOpenCode,
+            "install_t3": profile.installT3,
+            "install_kilo": profile.installKilo,
+            "custom_client": profile.customClient
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: AppPaths.clientProfile, options: .atomic)

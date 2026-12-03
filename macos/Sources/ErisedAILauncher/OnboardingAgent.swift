@@ -10,7 +10,9 @@ enum CodexCliOnboardingAgent {
         clientTokenHelperPath: URL,
         temporaryRoot: URL,
         log: @escaping (String) -> Void,
-        activity: @escaping (String, Int) -> Void
+        activity: @escaping (String, Int) -> Void,
+        timeout: TimeInterval = 35 * 60,
+        customOnly: Bool = false
     ) throws -> CodexCliOnboardingResult {
         guard FileManager.default.fileExists(atPath: codexPath.path) else {
             throw UserFacingError(message: "Codex CLI 尚未准备好。")
@@ -44,12 +46,18 @@ enum CodexCliOnboardingAgent {
             throw UserFacingError(message: "Codex CLI 已安装，但深度清理代理 code-mode-host 不可用。")
         }
 
-        let prompt = buildPrompt(
-            request: request,
-            backupRoot: backupRoot,
-            workRoot: workRoot,
-            clientTokenHelperPath: clientTokenHelperPath
-        )
+        let prompt = customOnly
+            ? buildCustomOnlyPrompt(
+                request: request,
+                backupRoot: backupRoot,
+                clientTokenHelperPath: clientTokenHelperPath
+            )
+            : buildPrompt(
+                request: request,
+                backupRoot: backupRoot,
+                workRoot: workRoot,
+                clientTokenHelperPath: clientTokenHelperPath
+            )
         var activityIndex = 0
         activity("正在启动深度清理代理", 30)
         let result = try ProcessRunner.run(
@@ -68,7 +76,7 @@ enum CodexCliOnboardingAgent {
             ],
             environment: execEnvironment(codexPath: codexPath, agentHome: agentHome),
             stdin: prompt,
-            timeout: 35 * 60,
+            timeout: timeout,
             onLine: { line in
                 let safe = AppPaths.redact(line, keys: [launcherApiKey, request.apiKey])
                 let trimmed = safe.trimmingCharacters(in: .whitespaces)
@@ -103,6 +111,32 @@ enum CodexCliOnboardingAgent {
             backupDirectory: (root["backup_directory"] as? String) ?? backupRoot.path,
             changedSources: stringArray(root["changed_sources"]),
             installedClients: stringArray(root["installed_clients"])
+        )
+    }
+
+    static func runCustom(
+        codexPath: URL,
+        request: InstallRequest,
+        launcherApiKey: String,
+        launcherRelayBaseUrl: String,
+        launcherRelayModel: String,
+        clientTokenHelperPath: URL,
+        temporaryRoot: URL,
+        log: @escaping (String) -> Void,
+        activity: @escaping (String, Int) -> Void
+    ) throws -> CodexCliOnboardingResult {
+        return try run(
+            codexPath: codexPath,
+            request: request,
+            launcherApiKey: launcherApiKey,
+            launcherRelayBaseUrl: launcherRelayBaseUrl,
+            launcherRelayModel: launcherRelayModel,
+            clientTokenHelperPath: clientTokenHelperPath,
+            temporaryRoot: temporaryRoot,
+            log: log,
+            activity: activity,
+            timeout: 8 * 60,
+            customOnly: true
         )
     }
 
@@ -184,30 +218,31 @@ enum CodexCliOnboardingAgent {
         try schema.write(to: path, atomically: true, encoding: .utf8)
     }
 
+    static func selectedClientSummary(_ request: InstallRequest) -> String {
+        var names: [String] = []
+        if request.installChatGPT { names.append("ChatGPT desktop") }
+        if request.installClaudeDesktop { names.append("Claude Desktop") }
+        if request.installClaudeCode { names.append("Claude Code") }
+        if request.installCursor { names.append("Cursor") }
+        if request.installGemini { names.append("Gemini CLI") }
+        if request.installCline { names.append("Cline") }
+        if request.installOpenCode { names.append("OpenCode") }
+        if request.installT3 { names.append("T3 Code") }
+        if request.installKilo { names.append("Kilo Code") }
+        if request.hasCustomClient { names.append(request.trimmedCustomClient) }
+        if names.isEmpty { return "none" }
+        if names.count == 1 { return "\(names[0]) only" }
+        if names.count == 2 { return "\(names[0]) and \(names[1])" }
+        return names.dropLast().joined(separator: ", ") + ", and " + names.last!
+    }
+
     static func buildPrompt(
         request: InstallRequest,
         backupRoot: URL,
         workRoot: URL,
         clientTokenHelperPath: URL
     ) -> String {
-        let selected: String
-        if request.isOfficialBundle {
-            selected = "ChatGPT desktop and Claude Desktop"
-        } else if request.installCursor {
-            selected = "Cursor only"
-        } else if request.installGemini {
-            selected = "Gemini CLI only"
-        } else if request.installCline {
-            selected = "Cline only"
-        } else if request.installClaudeDesktop {
-            selected = "Claude Desktop only"
-        } else if request.installChatGPT && request.installClaudeCode {
-            selected = "ChatGPT desktop Codex and Claude Code"
-        } else if request.installChatGPT {
-            selected = "ChatGPT desktop Codex only"
-        } else {
-            selected = "Claude Code only"
-        }
+        let selected = selectedClientSummary(request)
         let helperCommand = "/bin/bash \"\(clientTokenHelperPath.path)\""
         let (codexBase, claudeBase, officialMode): (String, String, String)
         switch request.connectionKind {
@@ -236,11 +271,23 @@ enum CodexCliOnboardingAgent {
                ? "Cursor is selected. Update OpenAI override fields only. Do not log out of the Cursor account.\n"
                : "Cursor is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Cursor.\n")
             + (request.installGemini
-               ? "Gemini CLI is selected. Inspect ~/.gemini/settings.json and write OpenAI-compatible relay env without storing a plaintext API key.\n"
-               : "Gemini CLI is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Gemini CLI.\n")
+               ? "Gemini CLI is selected. Inspect ~/.gemini/settings.json, set selectedType gemini-api-key, GOOGLE_GEMINI_BASE_URL to the origin without /v1, OPENAI_BASE_URL to the OpenAI /v1 URL, and a PATH wrapper that injects GEMINI_API_KEY from the helper. Also write ~/.qwen/settings.json OpenAI env for Qwen Code. Do not store a plaintext API key.\n"
+               : "Gemini CLI is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Gemini CLI or Qwen Code.\n")
             + (request.installCline
                ? "Cline is selected. Write OpenAI-compatible settings for the Cline VS Code/Cursor extension.\n"
                : "Cline is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Cline.\n")
+            + (request.installOpenCode
+               ? "OpenCode is selected. Write ~/.config/opencode/opencode.json with both provider (1.x) and providers (2.x) Rivo OpenAI-compatible blocks.\n"
+               : "OpenCode is NOT selected. Do not read, clean, install, update, configure, start or verify OpenCode.\n")
+            + (request.installT3
+               ? "T3 Code is selected. Install T3 Code.app from GitHub pingdotgg/t3code when missing. Merge ~/.t3/userdata/settings.json providerInstances rivo-claude (claudeAgent, ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN / empty ANTHROPIC_API_KEY) and rivo-codex (codex, config.codexHome ~/.codex-rivo). Write ~/.codex-rivo/config.toml to the OpenAI-compatible Rivo base URL. Do not silently install ChatGPT or Claude Code unless those clients are also selected.\n"
+               : "T3 Code is NOT selected. Do not read, clean, install, update, configure, start or verify T3 Code, ~/.t3 or ~/.codex-rivo.\n")
+            + (request.installKilo
+               ? "Kilo Code is selected. Write Kilo Code OpenAI settings under VS Code/Cursor/Windsurf globalStorage.\n"
+               : "Kilo Code is NOT selected. Do not read, clean, install, update, configure, start or verify Kilo Code.\n")
+            + (request.hasCustomClient
+               ? "Custom client \(request.trimmedCustomClient) is selected. Codex CLI will write OpenAI-compatible Rivo config for that client only.\n"
+               : "Custom client is NOT selected. Do not invent extra clients.\n")
             + (request.installClaudeDesktop
                ? "Claude Desktop is selected. Install Claude.app from the official downloads.claude.ai universal release ZIP when missing, write Claude-3p configLibrary Erised gateway profile, keep the official Anthropic profile, set appliedId to Erised, and enable developer mode. Do not log out of the Claude.app account.\n"
                : "Claude Desktop is NOT selected. Do not read, log out, clean, install, update, configure, start or verify Claude Desktop, Claude.app or Claude-3p.\n")
@@ -267,10 +314,22 @@ enum CodexCliOnboardingAgent {
             installInstruction += "Do not download Cursor. Write OpenAI override configuration into the Cursor user database if present. "
         }
         if request.installGemini {
-            installInstruction += "Do not download Gemini CLI. Write ~/.gemini/settings.json and ~/.local/bin/gemini-erised. "
+            installInstruction += "Do not download Gemini CLI unless npm is already present. Write ~/.gemini/settings.json, ~/.qwen/settings.json, and ~/.local/bin/gemini wrapper. "
         }
         if request.installCline {
             installInstruction += "Do not install the Cline extension. Write Cline OpenAI settings under VS Code and Cursor globalStorage. "
+        }
+        if request.installOpenCode {
+            installInstruction += "Do not download OpenCode. Write ~/.config/opencode/opencode.json. "
+        }
+        if request.installT3 {
+            installInstruction += "Install T3 Code.app from the pingdotgg/t3code GitHub latest DMG when missing. "
+        }
+        if request.installKilo {
+            installInstruction += "Do not install Kilo Code. Write Kilo OpenAI settings under editor globalStorage. "
+        }
+        if request.hasCustomClient {
+            installInstruction += "Do not download \(request.trimmedCustomClient) unless a one-line official install already exists on PATH. Prefer writing its OpenAI-compatible config. "
         }
         if request.installClaudeDesktop {
             let releaseURL = LauncherMirrors.claudeDesktopReleasesURL.absoluteString
@@ -289,10 +348,22 @@ enum CodexCliOnboardingAgent {
             configInstruction += "Set Cursor persistentStorage openAIBaseUrl to the OpenAI/Codex base URL, useOpenAIKey true, and aiSettings.openAIModel to the client model. "
         }
         if request.installGemini {
-            configInstruction += "Set Gemini CLI auth selectedType openai, env OPENAI_BASE_URL and OPENAI_MODEL, and a gemini-erised wrapper that reads the client secret helper. "
+            configInstruction += "Set Gemini CLI auth selectedType gemini-api-key, env GOOGLE_GEMINI_BASE_URL to the origin without /v1, OPENAI_BASE_URL and OPENAI_MODEL, and a ~/.local/bin/gemini wrapper that reads the client secret helper into GEMINI_API_KEY. Also write Qwen Code ~/.qwen/settings.json OpenAI env. Never write selectedType openai. "
         }
         if request.installCline {
             configInstruction += "Set Cline apiProvider openai with openAiBaseUrl and openAiModelId. "
+        }
+        if request.installOpenCode {
+            configInstruction += "Set OpenCode provider.rivo and providers.rivo to the OpenAI-compatible base URL and key. "
+        }
+        if request.installT3 {
+            configInstruction += "Merge T3 providerInstances rivo-claude and rivo-codex. Point rivo-codex at ~/.codex-rivo and write that Codex home to the Rivo OpenAI-compatible base URL. "
+        }
+        if request.installKilo {
+            configInstruction += "Set Kilo Code apiProvider openai with openAiBaseUrl and openAiModelId. "
+        }
+        if request.hasCustomClient {
+            configInstruction += "Configure \(request.trimmedCustomClient) to the OpenAI-compatible Rivo base URL, model, and the client secret helper. "
         }
         if request.installClaudeDesktop {
             configInstruction += "Set Claude Desktop inferenceProvider gateway, inferenceCredentialKind static, inferenceGatewayAuthScheme bearer, inferenceGatewayBaseUrl to the Anthropic origin without /v1, a claude-* model, and appliedId to the Erised profile. Keep the official Anthropic profile. "
@@ -332,6 +403,29 @@ enum CodexCliOnboardingAgent {
         13. If an operation is unsafe or unsupported, record the exact reason and return success=false. Do not claim success with unresolved required steps.
 
         Return installed_clients with the client names actually installed and verified. Use bash, curl, ditto, hdiutil, security, osascript and normal file tools as needed. You have full access for this onboarding task.
+        """
+    }
+
+    static func buildCustomOnlyPrompt(
+        request: InstallRequest,
+        backupRoot: URL,
+        clientTokenHelperPath: URL
+    ) -> String {
+        let name = request.trimmedCustomClient
+        let helperCommand = "/bin/bash \"\(clientTokenHelperPath.path)\""
+        let openAIBase = (try? ErisedRelayAPI.openAIBase(request.relayBaseUrl)) ?? (request.relayBaseUrl + "/v1")
+        return """
+        You are the unattended macOS onboarding agent. Do not ask questions.
+        Configure only this custom coding client: \(name).
+        Do not install, update, log out, clean, start, or rewrite ChatGPT, Claude Desktop, Claude Code, Cursor, Gemini CLI, Cline, OpenCode, T3 Code, or Kilo Code.
+
+        OpenAI-compatible base URL: \(openAIBase)
+        Model: \(request.relayModel)
+        Client secret helper: \(clientTokenHelperPath.path)
+        Read the key with exactly: \(helperCommand)
+        Persistent backup directory: \(backupRoot.path)
+
+        Write \(name)'s documented OpenAI-compatible / OpenAI-compat / custom provider config so it calls Rivo at that base URL with the helper key. Prefer the user's existing config file if present. Backup every file you change. Never print the API key. If \(name) is not installed, write the config anyway and say so in the summary. Return success=true when the config is written.
         """
     }
 

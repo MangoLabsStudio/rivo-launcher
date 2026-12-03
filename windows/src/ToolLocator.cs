@@ -67,6 +67,11 @@ namespace FastAgent
             return null;
         }
 
+        public static string FindOnPath(string executableName)
+        {
+            return FindExecutable(new string[0], executableName);
+        }
+
         public static string FindCodex()
         {
             string home = Environment.GetFolderPath(

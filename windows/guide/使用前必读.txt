@@ -12,18 +12,20 @@ Rivo Launcher 使用前必读
    并通过 rivo-launcher:// 交回启动器。不用自己去控制台复制 Key。
    新账号默认有体验余额。
 
-4. 启动器验证密钥后，会一次接入官方 ChatGPT 和 Claude Code。
-   已有 Key 仍可在登录页展开“手动粘贴”。
+4. 启动器验证密钥后，默认一次接入官方 ChatGPT 和 Claude Code。
+   也可以另选 OpenCode 或 T3 Code。已有 Key 仍可在登录页展开“手动粘贴”。
+   T3 Code 是控制面，会驱动已经配好的 Claude Code、Codex 或 OpenCode。
 
 5. 安装完成后：
-   - 桌面会出现“Rivo Launcher”“ChatGPT”“Claude Code”三个快捷方式。
+   - 桌面会为启动器和选中的客户端创建快捷方式。
    - 从开始菜单打开 ChatGPT，在界面中选择 Codex，即可使用所选模型服务。
-   - 打开 Claude Code 即可切换到同一把钥匙。
+   - 打开 Claude Code、OpenCode 或 T3 Code 即可切换到同一把钥匙。
    - 如需卸载启动器，点击左下角“一键删除启动器”，或从 Windows
      “设置 → 应用 → 已安装的应用”中卸载。
    - 彻底卸载会删除启动器程序、本地 Key、设置、缓存、日志、
      启动器快捷方式和登录回跳协议。
-   - 卸载不会修改 ChatGPT/Claude Code 配置文件，也不会卸载这两个软件。
+   - 卸载不会修改 ChatGPT / Claude Code / OpenCode / T3 Code
+     配置文件，也不会卸载这些软件。
 
 安全说明：
 - API Key 使用 Windows 当前用户加密保存。

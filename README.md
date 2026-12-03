@@ -12,6 +12,8 @@
 | Cursor | 不支持 | 仅自动配置已有客户端 |
 | Gemini CLI | 不支持 | 仅自动配置已有客户端 |
 | Cline | 不支持 | 仅自动写入 VS Code / Cursor 配置 |
+| OpenCode | 自动安装 CLI 并写入配置 | 自动安装 CLI 并写入配置 |
+| T3 Code | 自动安装并写入 Rivo Claude / Codex 实例 | 自动安装并写入 Rivo Claude / Codex 实例 |
 
 源码：https://github.com/MangoLabsStudio/rivo-launcher
 
@@ -50,9 +52,9 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 产物：
 
-- `macos/dist/Rivo-Launcher-1.0.1-macOS.zip`
+- `macos/dist/Rivo-Launcher-1.0.2-macOS.zip`
 - `windows/dist/Rivo Launcher Setup.exe`
-- `windows/dist/Rivo-Launcher-1.0.1-Windows.zip`
+- `windows/dist/Rivo-Launcher-1.0.2-Windows.zip`
 
 当前 macOS 包是 ad-hoc 签名。正式分发还需要 Developer ID 公证。
 

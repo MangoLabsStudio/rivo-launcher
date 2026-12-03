@@ -8,8 +8,10 @@ Windows 版自动下载、安装、更新和配置：
 
 - ChatGPT 桌面版 / Codex
 - Claude Code
+- OpenCode CLI
+- T3 Code
 
-Claude Desktop、Cursor、Gemini CLI 和 Cline 当前只在 macOS 版中提供。
+Claude Desktop、Cursor、Gemini CLI 和 Cline 当前只在 macOS 版中提供。默认仍一次接入 ChatGPT 和 Claude Code；OpenCode 和 T3 Code 可另外勾选。
 
 ## 当前流程
 
@@ -48,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 - `Rivo Launcher Setup.exe`：发给小白用户的一键安装程序。AnyCPU，覆盖 64 位 x64 和 ARM64 Windows。
 - `Rivo Launcher.exe`：可直接双击运行。
-- `Rivo-Launcher-1.0.1-Windows.zip`：发给用户的完整压缩包。
+- `Rivo-Launcher-1.0.2-Windows.zip`：发给用户的完整压缩包。
 - `self-test.log`：构建自检结果。
 - `setup-self-test.log`：安装程序自检结果。
 
@@ -74,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 1. 双击 `Rivo Launcher Setup.exe`，安装完成后会自动打开启动器并弹出系统浏览器登录页。
 2. 卸载时可点击任意主界面左下角的“一键删除启动器”，也可以从 Windows“设置 → 应用 → 已安装的应用”卸载。
 3. 卸载会清除启动器程序、本地 API Key、连接设置、缓存、日志、启动器快捷方式、登录回跳协议和卸载注册信息。
-4. 卸载不会卸载 ChatGPT/Claude Code，会保留它们的桌面快捷方式，也不会修改它们的 `config.toml`、`settings.json` 或其他配置文件。
+4. 卸载不会卸载 ChatGPT / Claude Code / OpenCode / T3 Code，会保留它们的桌面快捷方式，也不会修改它们的 `config.toml`、`settings.json` 或其他配置文件。
 
 ## 使用边界
 

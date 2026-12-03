@@ -11,7 +11,7 @@ final class InstallerService {
 
     func applyConfiguration(_ request: InstallRequest) throws -> InstalledTools {
         guard request.allowsConfiguration else {
-            throw UserFacingError(message: "请选择一个客户端。")
+            throw L10n.shared.error("err.select.one")
         }
         var tools = InstalledTools(operation: request.operation)
         try configureTools(request, tools: &tools)
@@ -20,7 +20,7 @@ final class InstallerService {
 
     func run(_ request: InstallRequest) throws -> InstalledTools {
         guard request.allowsConfiguration else {
-            throw UserFacingError(message: "请选择一个客户端。")
+            throw L10n.shared.error("err.select.one")
         }
         try AppPaths.ensureSupportTree()
         var tools = InstalledTools(operation: request.operation)
@@ -40,18 +40,18 @@ final class InstallerService {
                 try runOnboarding(request, tools: &tools, temporaryRoot: temporaryRoot)
             }
             try ShortcutService.create(request: request, tools: tools)
-            reportStep("shortcuts", .completed, "桌面入口已准备好", 100)
+            reportStep("shortcuts", .completed, L10n.shared.t("step.shortcuts"), 100)
             return tools
         } catch let error as UserFacingError {
             if !activeStep.isEmpty {
-                reportStep(activeStep, .failed, "这一步没有完成", -1)
+                reportStep(activeStep, .failed, L10n.shared.t("step.failed"), -1)
             }
             throw error
         } catch {
             if !activeStep.isEmpty {
-                reportStep(activeStep, .failed, "这一步没有完成", -1)
+                reportStep(activeStep, .failed, L10n.shared.t("step.failed"), -1)
             }
-            throw UserFacingError(message: "操作没有完成。请检查网络后重试。")
+            throw L10n.shared.error("err.op.failed")
         }
     }
 
@@ -73,16 +73,7 @@ final class InstallerService {
         } else {
             reportStep("claude", .skipped, "未选择 Claude Code", 55)
         }
-        if request.installCursor {
-            if CursorApp.detect().isInstalled {
-                reportStep("cursor", .completed, "已检测到 Cursor", 58)
-            } else {
-                reportStep("cursor", .skipped, "尚未安装 Cursor，配置仍会写入", 58)
-            }
-        }
-        if request.installGemini {
-            reportStep("gemini", .skipped, GeminiCLI.detectPath() == nil ? "尚未找到 Gemini CLI，配置仍会写入" : "已检测到 Gemini CLI", 58)
-        }
+        installOptionalClients(request, tools: &tools, percent: 58)
         if request.installClaudeDesktop {
             if ClaudeDesktopApp.detect().isInstalled {
                 reportStep("claude-desktop", .completed, "已检测到 Claude Desktop", 58)
@@ -92,8 +83,8 @@ final class InstallerService {
                 reportStep("claude-desktop", .completed, "Claude Desktop 已安装", 60)
             }
         }
-        if request.installCline {
-            reportStep("cline", .skipped, "Cline 写入编辑器配置，不单独安装应用", 58)
+        if request.hasCustomClient {
+            reportStep("custom", .skipped, "自定义客户端交给 Codex CLI 配置", 58)
         }
         reportStep("config", .skipped, "未执行配置，可随时使用“一键重新配置”", 88)
     }
@@ -107,66 +98,154 @@ final class InstallerService {
               !request.launcherRelayBaseUrl.isEmpty,
               !request.launcherRelayModel.isEmpty
         else {
-            throw UserFacingError(message: "启动器尚未连接，请重新完成第一步。")
+            throw L10n.shared.error("err.not.connected")
         }
-        reportStep("config", .running, "正在扫描本机客户端和旧登录冲突", 2)
+        reportStep("config", .running, L10n.shared.t("step.scan"), 2)
         log(scanSummary(request))
         try validateAndStore(request)
-        reportStep("config", .running, "正在准备 Codex CLI 深度清理", 20)
 
         var session = try AuthMigration.createBackup(request, log: { self.log($0) })
-        session.cleanupPerformed = true
-        var codexCompleted = false
         do {
-            reportStep("config", .running, "正在安装或准备 Codex CLI 和深度清理代理", 24)
-            let codexPath = try CodexCLI.ensureInstalled(log: { self.log($0) })
-            reportStep("config", .running, "正在启动深度清理代理", 28)
-            let onboarding = try CodexCliOnboardingAgent.run(
-                codexPath: codexPath,
-                request: request,
-                launcherApiKey: request.launcherApiKey,
-                launcherRelayBaseUrl: request.launcherRelayBaseUrl,
-                launcherRelayModel: request.launcherRelayModel,
-                clientTokenHelperPath: AppPaths.clientHelper,
-                temporaryRoot: temporaryRoot,
-                log: { self.log($0) },
-                activity: { self.reportStep("config", .running, $0, $1) }
-            )
-            codexCompleted = onboarding.success
-            log("Codex CLI 接入完成：\(onboarding.summary)")
+            try AuthMigration.applyCleanups(request, session: &session, log: { self.log($0) })
+            session.cleanupPerformed = true
         } catch {
-            log("Codex CLI 接入未完成，切换确定性兼容流程：\(error.localizedDescription)")
-            tools.warnings.append(CodexCliOnboardingAgent.fallbackWarning(for: error))
-            do {
-                try AuthMigration.applyCleanups(request, session: &session, log: { self.log($0) })
-            } catch {
-                log("确定性清理未完全成功：\(error.localizedDescription)")
+            log(L10n.shared.format("step.cleanup.partial", error.localizedDescription))
+        }
+
+        if request.installChatGPT {
+            reportStep("chatgpt", .running, L10n.shared.t("step.install.chatgpt"), 30)
+            let info = try ChatGPTApp.installOrUpdate(log: { line in
+                self.log(line)
+                if L10n.looksLikeDownloadProgress(line) {
+                    self.reportStep("chatgpt", .running, line, 45)
+                }
+            })
+            tools.chatGPTLocation = info.location?.path
+            tools.chatGPTVersion = info.version.map { "ChatGPT \($0)" }
+            reportStep("chatgpt", .completed, L10n.shared.t("step.ready.chatgpt"), 58)
+        } else {
+            reportStep("chatgpt", .skipped, L10n.shared.t("step.skip.chatgpt"), 38)
+        }
+
+        if request.installClaudeCode {
+            reportStep("claude", .running, L10n.shared.t("step.install.claude"), 62)
+            let path = try ClaudeCode.installOrUpdate(log: { line in
+                self.log(line)
+                if L10n.looksLikeDownloadProgress(line) {
+                    self.reportStep("claude", .running, line, 66)
+                }
+            })
+            tools.claudePath = path
+            tools.claudeVersion = ClaudeCode.version(at: path)
+            reportStep("claude", .completed, L10n.shared.t("step.ready.claude"), 70)
+        }
+
+        if request.installClaudeDesktop {
+            if ClaudeDesktopApp.detect().isInstalled {
+                reportStep("claude-desktop", .completed, L10n.shared.t("step.found.desktop"), 72)
+            } else {
+                reportStep("claude-desktop", .running, L10n.shared.t("step.install.desktop"), 72)
+                _ = try ClaudeDesktopApp.installOrUpdate(log: { line in
+                    self.log(line)
+                    if L10n.looksLikeDownloadProgress(line) {
+                        self.reportStep("claude-desktop", .running, line, 73)
+                    }
+                })
+                reportStep("claude-desktop", .completed, L10n.shared.t("step.ready.desktop"), 74)
             }
         }
 
-        if !codexCompleted {
-            if request.installChatGPT {
-                reportStep("chatgpt", .running, "正在安装或更新 ChatGPT 桌面版", 50)
-                let info = try ChatGPTApp.installOrUpdate(log: { self.log($0) })
-                tools.chatGPTLocation = info.location?.path
-                tools.chatGPTVersion = info.version.map { "ChatGPT \($0)" }
-                reportStep("chatgpt", .completed, "ChatGPT 桌面版已就绪", 58)
-            }
-            if request.installClaudeCode {
-                reportStep("claude", .running, "正在安装或更新 Claude Code", 62)
-                let path = try ClaudeCode.installOrUpdate(log: { self.log($0) })
-                tools.claudePath = path
-                tools.claudeVersion = ClaudeCode.version(at: path)
-                reportStep("claude", .completed, "Claude Code 已就绪", 70)
-            }
-        }
-        if request.installClaudeDesktop && !ClaudeDesktopApp.detect().isInstalled {
-            reportStep("claude-desktop", .running, "正在下载并安装 Claude Desktop", 72)
-            _ = try ClaudeDesktopApp.installOrUpdate(log: { self.log($0) })
-            reportStep("claude-desktop", .completed, "Claude Desktop 已安装", 74)
-        }
+        installOptionalClients(request, tools: &tools, percent: 76)
         try configureTools(request, tools: &tools)
         refresh(&tools)
+    }
+
+    private func installOptionalClients(
+        _ request: InstallRequest,
+        tools: inout InstalledTools,
+        percent: Int
+    ) {
+        installSelected(
+            "cursor",
+            enabled: request.installCursor,
+            runningKey: "step.install.cursor",
+            doneKey: "step.ready.cursor",
+            name: "Cursor",
+            percent: percent,
+            tools: &tools
+        ) { _ = try CursorApp.installOrUpdate(log: $0) }
+        installSelected(
+            "gemini",
+            enabled: request.installGemini,
+            runningKey: "step.install.gemini",
+            doneKey: "step.ready.gemini",
+            name: "Gemini CLI",
+            percent: percent,
+            tools: &tools
+        ) { try GeminiCLI.installOrUpdate(log: $0) }
+        installSelected(
+            "opencode",
+            enabled: request.installOpenCode,
+            runningKey: "step.install.opencode",
+            doneKey: "step.ready.opencode",
+            name: "OpenCode",
+            percent: percent,
+            tools: &tools
+        ) { try OpenCodeApp.installOrUpdate(log: $0) }
+        installSelected(
+            "t3",
+            enabled: request.installT3,
+            runningKey: "step.install.t3",
+            doneKey: "step.ready.t3",
+            name: "T3 Code",
+            percent: percent,
+            tools: &tools
+        ) { try T3CodeApp.installOrUpdate(log: $0) }
+        installSelected(
+            "cline",
+            enabled: request.installCline,
+            runningKey: "step.install.cline",
+            doneKey: "step.ready.cline",
+            name: "Cline",
+            percent: percent,
+            tools: &tools
+        ) { try ClineApp.installOrUpdate(log: $0) }
+        installSelected(
+            "kilo",
+            enabled: request.installKilo,
+            runningKey: "step.install.kilo",
+            doneKey: "step.ready.kilo",
+            name: "Kilo Code",
+            percent: percent,
+            tools: &tools
+        ) { try KiloCodeApp.installOrUpdate(log: $0) }
+    }
+
+    private func installSelected(
+        _ id: String,
+        enabled: Bool,
+        runningKey: String,
+        doneKey: String,
+        name: String,
+        percent: Int,
+        tools: inout InstalledTools,
+        body: (@escaping (String) -> Void) throws -> Void
+    ) {
+        guard enabled else { return }
+        reportStep(id, .running, L10n.shared.t(runningKey), percent)
+        do {
+            try body { line in
+                self.log(line)
+                if L10n.looksLikeDownloadProgress(line) {
+                    self.reportStep(id, .running, line, percent)
+                }
+            }
+            reportStep(id, .completed, L10n.shared.t(doneKey), percent)
+        } catch {
+            tools.warnings.append(L10n.shared.format("warn.install.fail", name, error.localizedDescription))
+            log(error.localizedDescription)
+            reportStep(id, .skipped, L10n.shared.format("warn.install.fail.short", name), percent)
+        }
     }
 
     private func validateAndStore(_ request: InstallRequest) throws {
@@ -177,12 +256,12 @@ final class InstallerService {
         try KeychainStore.save(request.apiKey, account: .client)
         try KeychainStore.writeHelper(account: .client, to: AppPaths.clientHelper)
         try ConnectionProfileStore.save(profile(from: request))
-        reportStep("key", .completed, "客户端 Key 已验证并保存到钥匙串", 18)
+        reportStep("key", .completed, L10n.shared.t("step.key.saved"), 18)
     }
 
     private func configureTools(_ request: InstallRequest, tools: inout InstalledTools) throws {
         activeStep = "config"
-        reportStep("config", .running, "正在写入连接配置", 74)
+        reportStep("config", .running, L10n.shared.t("step.write.config"), 74)
         let helper = AppPaths.clientHelper
         if request.installChatGPT {
             let config = AppPaths.homeDirectory.appendingPathComponent(".codex/config.toml")
@@ -235,32 +314,39 @@ final class InstallerService {
                 apiKey: request.apiKey
             )
             if !CursorApp.detect().isInstalled {
-                tools.warnings.append("尚未安装 Cursor，配置已写入。安装 Cursor 后即可使用。")
+                tools.warnings.append(L10n.shared.t("warn.cursor.missing"))
             }
             log("Cursor 已写入中转站配置。")
         }
         if request.installGemini {
             let origin = try openAIOrigin(for: request)
+            let geminiOrigin = try geminiOrigin(for: request)
             try GeminiCLI.applyRelay(
-                baseURL: origin,
+                openAIBaseURL: origin,
+                geminiBaseURL: geminiOrigin,
                 model: request.relayModel,
                 helperPath: helper
             )
             if GeminiCLI.detectPath() == nil {
-                tools.warnings.append("尚未找到 Gemini CLI，配置和桌面入口已写入。安装官方 Gemini CLI 后即可使用。")
+                tools.warnings.append(L10n.shared.t("warn.gemini.missing"))
             }
-            log("Gemini CLI 已写入中转站配置。")
+            log("Gemini CLI 已写入 Gemini 原生协议和 OpenAI 兼容配置。")
         }
         if request.installClaudeDesktop {
-            try ClaudeDesktopApp.applyRelay(
-                baseURL: try anthropicOrigin(for: request),
-                model: request.claudeModel,
-                apiKey: request.apiKey
-            )
-            if !ClaudeDesktopApp.detect().isInstalled {
-                tools.warnings.append("Claude Desktop 尚未安装，配置已写入。安装 Claude.app 后即可使用。")
+            do {
+                try ClaudeDesktopApp.applyRelay(
+                    baseURL: try anthropicOrigin(for: request),
+                    model: request.claudeModel,
+                    apiKey: request.apiKey
+                )
+                if !ClaudeDesktopApp.detect().isInstalled {
+                    tools.warnings.append(L10n.shared.t("warn.desktop.missing"))
+                }
+                log("Claude Desktop 已写入第三方推理配置。")
+            } catch {
+                tools.warnings.append(L10n.shared.format("warn.desktop.fail", error.localizedDescription))
+                log("Claude Desktop 配置未完成：\(error.localizedDescription)")
             }
-            log("Claude Desktop 已写入第三方推理配置。")
         }
         if request.installCline {
             let origin = try openAIOrigin(for: request)
@@ -271,9 +357,86 @@ final class InstallerService {
             )
             log("Cline 已写入中转站配置。")
         }
+        if request.installOpenCode {
+            let origin = try openAIOrigin(for: request)
+            try OpenCodeApp.applyRelay(
+                baseURL: origin,
+                gptModel: request.relayModel,
+                claudeModel: request.claudeModel,
+                apiKey: request.apiKey
+            )
+            if OpenCodeApp.detectPath() == nil {
+                tools.warnings.append(L10n.shared.t("warn.opencode.missing"))
+            }
+            log("OpenCode 已写入中转站配置。")
+        }
+        if request.installT3 {
+            try T3CodeApp.applyRelay(
+                anthropicOrigin: try anthropicOrigin(for: request),
+                openAIBase: try openAIOrigin(for: request),
+                gptModel: request.relayModel,
+                claudeModel: request.claudeModel,
+                apiKey: request.apiKey,
+                helperPath: helper,
+                includeOpenCode: request.installOpenCode
+            )
+            if T3CodeApp.detectPath() == nil {
+                tools.warnings.append(L10n.shared.t("warn.t3.missing"))
+            }
+            if ClaudeCode.detectPath() == nil && ChatGPTApp.detect().isInstalled == false && OpenCodeApp.detectPath() == nil {
+                tools.warnings.append(L10n.shared.t("warn.t3.agents"))
+            }
+            log("T3 Code 已写入 Rivo Claude 和 Rivo Codex 实例。")
+        }
+        if request.installKilo {
+            let origin = try openAIOrigin(for: request)
+            try KiloCodeApp.applyRelay(
+                baseURL: origin,
+                model: request.relayModel,
+                apiKey: request.apiKey
+            )
+            log("Kilo Code 已写入中转站配置。")
+        }
+        try configureCustomClient(request, tools: &tools)
         refresh(&tools)
         tools.connectionLabel = label(for: request)
-        reportStep("config", .completed, "客户端连接配置已完成", 88)
+        reportStep("config", .completed, L10n.shared.t("step.config.done"), 88)
+    }
+
+    private func configureCustomClient(_ request: InstallRequest, tools: inout InstalledTools) throws {
+        guard request.hasCustomClient else { return }
+        let name = request.trimmedCustomClient
+        reportStep("custom", .running, L10n.shared.format("step.custom.running", name), 82)
+        guard let codex = CodexCLI.detectExisting() else {
+            tools.warnings.append(L10n.shared.format("warn.custom.codex", name))
+            reportStep("custom", .skipped, L10n.shared.t("warn.custom.codex.short"), 84)
+            return
+        }
+        let temporaryRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ErisedAILauncher-custom-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: temporaryRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temporaryRoot) }
+        do {
+            let result = try CodexCliOnboardingAgent.runCustom(
+                codexPath: codex,
+                request: request,
+                launcherApiKey: request.launcherApiKey.isEmpty ? request.apiKey : request.launcherApiKey,
+                launcherRelayBaseUrl: request.launcherRelayBaseUrl.isEmpty ? request.relayBaseUrl : request.launcherRelayBaseUrl,
+                launcherRelayModel: request.launcherRelayModel.isEmpty ? request.relayModel : request.launcherRelayModel,
+                clientTokenHelperPath: AppPaths.clientHelper,
+                temporaryRoot: temporaryRoot,
+                log: { self.log($0) },
+                activity: { detail, percent in
+                    self.reportStep("custom", .running, detail, min(87, max(82, percent)))
+                }
+            )
+            log(result.summary)
+            reportStep("custom", .completed, L10n.shared.format("step.custom.done", name), 87)
+        } catch {
+            tools.warnings.append(L10n.shared.format("warn.custom.fail", name, error.localizedDescription))
+            log("自定义客户端 \(name) 未完成：\(error.localizedDescription)")
+            reportStep("custom", .skipped, L10n.shared.format("warn.custom.fail.short", name), 84)
+        }
     }
 
     private func refresh(_ tools: inout InstalledTools) {
@@ -305,6 +468,16 @@ final class InstallerService {
             ? "Gemini CLI：\(GeminiCLI.detectPath() ?? "未安装")"
             : "Gemini CLI：未选择")
         lines.append(request.installCline ? "Cline：写入编辑器配置" : "Cline：未选择")
+        lines.append(request.installOpenCode
+            ? "OpenCode：\(OpenCodeApp.detectPath() ?? "未安装")"
+            : "OpenCode：未选择")
+        lines.append(request.installT3
+            ? "T3 Code：\(T3CodeApp.detectPath() ?? "未安装")"
+            : "T3 Code：未选择")
+        lines.append(request.installKilo ? "Kilo Code：写入编辑器配置" : "Kilo Code：未选择")
+        lines.append(request.hasCustomClient
+            ? "自定义：\(request.trimmedCustomClient)（Codex CLI）"
+            : "自定义：未填写")
         let envHits = AuthMigration.environmentNames.filter {
             !(ProcessInfo.processInfo.environment[$0] ?? "").isEmpty
         }
@@ -328,7 +501,11 @@ final class InstallerService {
             installClaudeDesktop: request.installClaudeDesktop,
             installCursor: request.installCursor,
             installGemini: request.installGemini,
-            installCline: request.installCline
+            installCline: request.installCline,
+            installOpenCode: request.installOpenCode,
+            installT3: request.installT3,
+            installKilo: request.installKilo,
+            customClient: request.trimmedCustomClient
         )
     }
 
@@ -340,6 +517,18 @@ final class InstallerService {
             return try ErisedRelayAPI.openAIBase(request.relayBaseUrl)
         case .customRelay:
             return request.relayBaseUrl
+        }
+    }
+
+    private func geminiOrigin(for request: InstallRequest) throws -> String {
+        switch request.connectionKind {
+        case .deepSeekOfficial:
+            return "https://api.deepseek.com"
+        case .erisedAI:
+            return try ErisedRelayAPI.normalizeOrigin(request.relayBaseUrl)
+        case .customRelay:
+            let origin = try ErisedRelayAPI.normalizeOrigin(request.relayBaseUrl)
+            return origin
         }
     }
 

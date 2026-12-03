@@ -35,10 +35,14 @@ namespace FastAgent
         private readonly bool autoOnboard;
         private OptionCard chatGptOption;
         private OptionCard claudeOption;
+        private OptionCard openCodeOption;
+        private OptionCard t3Option;
         private CardPanel installCard;
         private CardPanel completionPanel;
         private ToolLogoButton openChatGptButton;
         private ToolLogoButton openClaudeCodeButton;
+        private ToolLogoButton openOpenCodeButton;
+        private ToolLogoButton openT3Button;
         private ProgressBarThin progressBar;
         private Label status;
         private AccentButton configureButton;
@@ -66,7 +70,7 @@ namespace FastAgent
             this.launcherCredentials = launcherCredentials;
             this.autoOnboard = autoOnboard;
             Text = "接入官方应用";
-            ClientSize = new Size(820, 680);
+            ClientSize = new Size(820, 760);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.None;
             BackColor = AppTheme.Canvas;
@@ -86,7 +90,7 @@ namespace FastAgent
             selectionTimer.Interval = 1500;
             selectionTimer.Tick += delegate { RefreshSelectionState(false); };
             selectionTimer.Start();
-            UiScale.Apply(this, 820, 680);
+            UiScale.Apply(this, 820, 760);
             Shown += delegate
             {
                 if (autoOnboard && !autoStarted)
@@ -120,7 +124,7 @@ namespace FastAgent
             Controls.Add(title);
 
             Label subtitle = AppTheme.Label(
-                "使用刚才登录后自动创建的 Key。ChatGPT 和 Claude Code 一次接入，不用再填一次。",
+                "使用刚才登录后自动创建的 Key。默认一次接入 ChatGPT 和 Claude Code，也可另选 OpenCode 或 T3 Code。",
                 11.4f,
                 FontStyle.Regular,
                 AppTheme.Muted);
@@ -128,7 +132,7 @@ namespace FastAgent
             Controls.Add(subtitle);
 
             installCard = new CardPanel();
-            installCard.SetBounds(36, 156, 748, 288);
+            installCard.SetBounds(36, 156, 748, 368);
             Controls.Add(installCard);
             CardPanel card = installCard;
 
@@ -142,7 +146,7 @@ namespace FastAgent
             card.Controls.Add(toolsLabel);
 
             Label toolsHint = AppTheme.Label(
-                "登录后默认一次接入官方 ChatGPT 和 Claude Code。模型从目录自动选。",
+                "登录后默认一次接入官方 ChatGPT 和 Claude Code。OpenCode 和 T3 Code 可另选。",
                 10.6f,
                 FontStyle.Regular,
                 AppTheme.Muted);
@@ -156,7 +160,7 @@ namespace FastAgent
             chatGptOption.Description = "";
             chatGptOption.Glyph = ToolGlyphKind.ChatGpt;
             chatGptOption.Checked = true;
-            chatGptOption.SetBounds(24, 90, 338, 72);
+            chatGptOption.SetBounds(24, 84, 338, 72);
             card.Controls.Add(chatGptOption);
 
             claudeOption = new OptionCard();
@@ -165,10 +169,30 @@ namespace FastAgent
             claudeOption.Description = "";
             claudeOption.Glyph = ToolGlyphKind.ClaudeCode;
             claudeOption.Checked = true;
-            claudeOption.SetBounds(386, 90, 338, 72);
+            claudeOption.SetBounds(386, 84, 338, 72);
             card.Controls.Add(claudeOption);
+
+            openCodeOption = new OptionCard();
+            openCodeOption.Name = "OpenCodeOption";
+            openCodeOption.Title = "OpenCode";
+            openCodeOption.Description = "";
+            openCodeOption.Glyph = ToolGlyphKind.OpenCode;
+            openCodeOption.Checked = false;
+            openCodeOption.SetBounds(24, 164, 338, 72);
+            card.Controls.Add(openCodeOption);
+
+            t3Option = new OptionCard();
+            t3Option.Name = "T3Option";
+            t3Option.Title = "T3 Code";
+            t3Option.Description = "";
+            t3Option.Glyph = ToolGlyphKind.T3;
+            t3Option.Checked = false;
+            t3Option.SetBounds(386, 164, 338, 72);
+            card.Controls.Add(t3Option);
             chatGptOption.CheckedChanged += delegate { HandleSelectionChanged(); };
             claudeOption.CheckedChanged += delegate { HandleSelectionChanged(); };
+            openCodeOption.CheckedChanged += delegate { HandleSelectionChanged(); };
+            t3Option.CheckedChanged += delegate { HandleSelectionChanged(); };
 
             Label guideTitle = AppTheme.Label(
                 "开始前请注意 · Key 已由 Rivo 自动准备好",
@@ -176,30 +200,30 @@ namespace FastAgent
                 FontStyle.Bold,
                 AppTheme.Ink);
             guideTitle.BackColor = AppTheme.Surface;
-            guideTitle.SetBounds(24, 174, 700, 22);
+            guideTitle.SetBounds(24, 248, 700, 22);
             card.Controls.Add(guideTitle);
 
             Label guide = AppTheme.Label(
                 "1. 请保持联网。首次安装通常需要 3–10 分钟，不要关闭窗口或重复点击。\n" +
                 "2. 会自动备份并清理旧登录，不会删除对话、项目或工作区。\n" +
-                "3. 完成后桌面会出现 ChatGPT 和 Claude Code 快捷方式。",
+                "3. 完成后桌面会为选中的客户端创建快捷方式。T3 Code 会驱动已配置的 Claude / Codex / OpenCode。",
                 10.8f,
                 FontStyle.Regular,
                 AppTheme.Muted);
             guide.BackColor = AppTheme.Surface;
-            guide.SetBounds(24, 200, 700, 78);
+            guide.SetBounds(24, 274, 700, 78);
             card.Controls.Add(guide);
 
             activityRow = new ProgressTaskRow();
             activityRow.Name = "ActivityRow";
-            activityRow.SetBounds(36, 452, 748, 64);
+            activityRow.SetBounds(36, 536, 748, 64);
             activityRow.Title = "等待开始";
             activityRow.Detail = "点击下方按钮后，Codex CLI 会自动下载、安装并完成配置。";
             activityRow.State = StepState.Pending;
             Controls.Add(activityRow);
 
             progressBar = new ProgressBarThin();
-            progressBar.SetBounds(36, 526, 748, 10);
+            progressBar.SetBounds(36, 610, 748, 10);
             progressBar.Value = 0;
             Controls.Add(progressBar);
 
@@ -210,7 +234,7 @@ namespace FastAgent
                 10.8f,
                 FontStyle.Bold,
                 AppTheme.Muted);
-            status.SetBounds(36, 542, 748, 48);
+            status.SetBounds(36, 626, 748, 48);
             status.Name = "StatusLabel";
             status.AutoEllipsis = true;
             Controls.Add(status);
@@ -218,7 +242,7 @@ namespace FastAgent
             configureButton = new AccentButton();
             configureButton.Name = "ConfigureButton";
             configureButton.Text = "一键接入 ChatGPT 和 Claude Code";
-            configureButton.SetBounds(248, 602, 536, 48);
+            configureButton.SetBounds(248, 682, 536, 48);
             configureButton.Click += delegate { StartConfiguration(); };
             Controls.Add(configureButton);
             AcceptButton = configureButton;
@@ -226,7 +250,7 @@ namespace FastAgent
             deleteButton = new OutlineButton();
             deleteButton.Name = "DeleteLauncherButton";
             deleteButton.Text = "一键删除启动器";
-            deleteButton.SetBounds(36, 602, 196, 48);
+            deleteButton.SetBounds(36, 682, 196, 48);
             deleteButton.Click += delegate { OpenUninstaller(); };
             Controls.Add(deleteButton);
 
@@ -253,7 +277,7 @@ namespace FastAgent
         {
             completionPanel = new CardPanel();
             completionPanel.Name = "CompletionPanel";
-            completionPanel.SetBounds(36, 150, 748, 376);
+            completionPanel.SetBounds(36, 150, 748, 456);
             completionPanel.Visible = false;
             Controls.Add(completionPanel);
 
@@ -304,13 +328,29 @@ namespace FastAgent
             openClaudeCodeButton.Click += delegate { OpenClaudeCodeFromCompletion(); };
             completionPanel.Controls.Add(openClaudeCodeButton);
 
+            openOpenCodeButton = new ToolLogoButton();
+            openOpenCodeButton.Name = "OpenOpenCodeFromCompletion";
+            openOpenCodeButton.Glyph = ToolGlyphKind.OpenCode;
+            openOpenCodeButton.Text = "打开 OpenCode";
+            openOpenCodeButton.SetBounds(28, 242, 330, 60);
+            openOpenCodeButton.Click += delegate { OpenOpenCodeFromCompletion(); };
+            completionPanel.Controls.Add(openOpenCodeButton);
+
+            openT3Button = new ToolLogoButton();
+            openT3Button.Name = "OpenT3FromCompletion";
+            openT3Button.Glyph = ToolGlyphKind.T3;
+            openT3Button.Text = "打开 T3 Code";
+            openT3Button.SetBounds(374, 242, 330, 60);
+            openT3Button.Click += delegate { OpenT3FromCompletion(); };
+            completionPanel.Controls.Add(openT3Button);
+
             Label note = AppTheme.Label(
                 "如果桌面暂时没有显示，请刷新桌面或稍等几秒。以后需要更新或重新配置时，重新打开 Rivo Launcher 即可。",
                 10.8f,
                 FontStyle.Regular,
                 AppTheme.Muted);
             note.BackColor = AppTheme.Surface;
-            note.SetBounds(28, 264, 676, 62);
+            note.SetBounds(28, 314, 676, 62);
             completionPanel.Controls.Add(note);
 
             Label safe = AppTheme.Label(
@@ -319,7 +359,7 @@ namespace FastAgent
                 FontStyle.Bold,
                 AppTheme.Success);
             safe.BackColor = AppTheme.Surface;
-            safe.SetBounds(28, 344, 676, 32);
+            safe.SetBounds(28, 390, 676, 32);
             completionPanel.Controls.Add(safe);
         }
 
@@ -337,6 +377,8 @@ namespace FastAgent
             LauncherSelectionUiState state = BuildSelectionUiState(
                 chatGptOption.Checked,
                 claudeOption.Checked,
+                openCodeOption.Checked,
+                t3Option.Checked,
                 chatGptOption.Checked &&
                     IsProcessRunning("ChatGPT", "OpenAI.Codex"),
                 claudeOption.Checked && IsProcessRunning("claude"));
@@ -373,6 +415,8 @@ namespace FastAgent
         internal static LauncherSelectionUiState BuildSelectionUiState(
             bool chatGpt,
             bool claudeCode,
+            bool openCode,
+            bool t3,
             bool chatGptRunning,
             bool claudeCodeRunning)
         {
@@ -386,47 +430,44 @@ namespace FastAgent
                 running.Add("Claude Code");
             }
 
+            List<string> selected = new List<string>();
+            if (chatGpt) selected.Add("ChatGPT");
+            if (claudeCode) selected.Add("Claude Code");
+            if (openCode) selected.Add("OpenCode");
+            if (t3) selected.Add("T3 Code");
+            string joined = JoinClientNames(selected.ToArray());
             string summary;
             string activityTitle;
-            if (chatGpt && claudeCode)
+            if (selected.Count == 0)
             {
-                summary = "将接入 ChatGPT 和 Claude Code；两边的连接信息会分别写入。";
-                activityTitle = "准备接入两个应用";
+                summary = "请至少选择一个客户端。";
+                activityTitle = "请选择客户端";
             }
-            else if (chatGpt)
+            else if (selected.Count == 1)
             {
-                summary = "将只接入 ChatGPT，不会修改 Claude Code 的配置。";
-                activityTitle = "准备接入 ChatGPT";
-            }
-            else if (claudeCode)
-            {
-                summary = "将只接入 Claude Code，不会修改 ChatGPT 的配置。";
-                activityTitle = "准备接入 Claude Code";
+                summary = "将只接入 " + joined + "。";
+                activityTitle = "准备接入 " + joined;
             }
             else
             {
-                summary = "请至少选择 ChatGPT 或 Claude Code。";
-                activityTitle = "请选择客户端";
+                summary = "将接入 " + joined + "；连接信息会分别写入。";
+                activityTitle = "准备接入选中的应用";
             }
 
             string warning = running.Count == 0
                 ? String.Empty
                 : "检测到 " + String.Join(" 和 ", running.ToArray()) +
                     " 正在运行。请从托盘完全退出后再点击一键接入。";
-            bool hasSelection = chatGpt || claudeCode;
+            bool hasSelection = selected.Count > 0;
             return new LauncherSelectionUiState
             {
                 HasSelection = hasSelection,
                 HasWarning = warning.Length > 0,
                 ActionText = warning.Length > 0
                     ? "请先退出正在运行的应用"
-                    : chatGpt && claudeCode
-                        ? "一键接入 ChatGPT 和 Claude Code"
-                        : chatGpt
-                            ? "一键接入 ChatGPT"
-                            : claudeCode
-                                ? "一键接入 Claude Code"
-                                : "请选择要接入的应用",
+                    : hasSelection
+                        ? "一键接入 " + joined
+                        : "请选择要接入的应用",
                 ActionEnabled = hasSelection && warning.Length == 0,
                 StatusText = warning.Length > 0 ? warning : summary,
                 ActivityTitle = warning.Length > 0
@@ -438,15 +479,36 @@ namespace FastAgent
             };
         }
 
+        internal static string JoinClientNames(string[] names)
+        {
+            if (names == null || names.Length == 0)
+            {
+                return "";
+            }
+            if (names.Length == 1)
+            {
+                return names[0];
+            }
+            if (names.Length == 2)
+            {
+                return names[0] + " 和 " + names[1];
+            }
+            return String.Join("、", names, 0, names.Length - 1) +
+                " 和 " + names[names.Length - 1];
+        }
+
         private void StartConfiguration()
         {
             if (worker != null && worker.IsAlive)
             {
                 return;
             }
-            if (!chatGptOption.Checked && !claudeOption.Checked)
+            if (!chatGptOption.Checked &&
+                !claudeOption.Checked &&
+                !openCodeOption.Checked &&
+                !t3Option.Checked)
             {
-                ShowError("请至少选择 ChatGPT 或 Claude Code。");
+                ShowError("请至少选择一个客户端。");
                 return;
             }
             bool chatGptRunning =
@@ -508,12 +570,16 @@ namespace FastAgent
 
             bool installChatGpt = chatGptOption.Checked;
             bool installClaude = claudeOption.Checked;
+            bool installOpenCode = openCodeOption.Checked;
+            bool installT3 = t3Option.Checked;
             InstallRequest request = new InstallRequest
             {
                 Operation = SetupOperation.Onboard,
                 ApiKey = key,
                 InstallChatGpt = installChatGpt,
                 InstallClaudeCode = installClaude,
+                InstallOpenCode = installOpenCode,
+                InstallT3 = installT3,
                 ConnectionKind = connectionKind,
                 UseCustomRelay = useCustomRelay,
                 RelayBaseUrl = origin,
@@ -528,9 +594,9 @@ namespace FastAgent
             status.ForeColor = AppTheme.Muted;
             activityStartedAt = DateTime.Now;
             lastActivityAt = activityStartedAt;
-            currentActivity = "正在准备 Codex CLI 并执行完整接入";
+            currentActivity = "正在安装并配置选中的客户端";
             activityRow.State = StepState.Running;
-            activityRow.Title = "Codex CLI 正在自动接入";
+            activityRow.Title = "正在安装客户端";
             activityRow.Detail = currentActivity;
             RenderActivityStatus();
             activityTimer.Start();
@@ -575,18 +641,22 @@ namespace FastAgent
                         activityRow.State = StepState.Completed;
                         activityRow.Title = "自动接入完成";
                         activityRow.Detail = "客户端安装、旧登录清理和连接配置均已完成。";
-                        string configuredClients =
-                            installChatGpt && installClaude
-                                ? "ChatGPT 和 Claude Code"
-                                : installChatGpt
-                                    ? "ChatGPT"
-                                    : "Claude Code";
+                        List<string> configured = new List<string>();
+                        if (installChatGpt) configured.Add("ChatGPT");
+                        if (installClaude) configured.Add("Claude Code");
+                        if (installOpenCode) configured.Add("OpenCode");
+                        if (installT3) configured.Add("T3 Code");
+                        string configuredClients = JoinClientNames(configured.ToArray());
                         status.Text =
                             "配置完成。" + configuredClients +
                             " 桌面快捷方式已创建 · 总耗时 " +
                             FormatElapsed(DateTime.Now - activityStartedAt);
                         SetBusy(false);
-                        ShowCompletionPanel(installChatGpt, installClaude);
+                        ShowCompletionPanel(
+                            installChatGpt,
+                            installClaude,
+                            installOpenCode,
+                            installT3);
                     }));
                 }
                 catch (Exception exception)
@@ -617,6 +687,8 @@ namespace FastAgent
             isBusy = busy;
             chatGptOption.Enabled = !busy;
             claudeOption.Enabled = !busy;
+            openCodeOption.Enabled = !busy;
+            t3Option.Enabled = !busy;
             deleteButton.Enabled = !busy;
             if (busy)
             {
@@ -629,7 +701,11 @@ namespace FastAgent
             }
         }
 
-        private void ShowCompletionPanel(bool chatGpt, bool claudeCode)
+        private void ShowCompletionPanel(
+            bool chatGpt,
+            bool claudeCode,
+            bool openCode,
+            bool t3)
         {
             installCard.Visible = false;
             activityRow.Visible = false;
@@ -637,17 +713,23 @@ namespace FastAgent
             configureButton.Visible = false;
             openChatGptButton.Visible = chatGpt;
             openClaudeCodeButton.Visible = claudeCode;
-            if (chatGpt && claudeCode)
+            openOpenCodeButton.Visible = openCode;
+            openT3Button.Visible = t3;
+            List<ToolLogoButton> visible = new List<ToolLogoButton>();
+            if (chatGpt) visible.Add(openChatGptButton);
+            if (claudeCode) visible.Add(openClaudeCodeButton);
+            if (openCode) visible.Add(openOpenCodeButton);
+            if (t3) visible.Add(openT3Button);
+            for (int i = 0; i < visible.Count; i++)
             {
-                openChatGptButton.SetBounds(28, 174, 330, 60);
-                openClaudeCodeButton.SetBounds(374, 174, 330, 60);
-            }
-            else
-            {
-                ToolLogoButton visibleButton = chatGpt
-                    ? openChatGptButton
-                    : openClaudeCodeButton;
-                visibleButton.SetBounds(28, 174, 676, 60);
+                int row = i / 2;
+                int column = i % 2;
+                bool fullWidth = visible.Count == 1 ||
+                    (visible.Count % 2 == 1 && i == visible.Count - 1 && column == 0);
+                int width = fullWidth ? 676 : 330;
+                int x = column == 0 ? 28 : 374;
+                int y = 174 + row * 68;
+                visible[i].SetBounds(x, y, width, 60);
             }
             completionPanel.Visible = true;
             completionPanel.BringToFront();
@@ -661,6 +743,32 @@ namespace FastAgent
             try
             {
                 ChatGptApp.Launch();
+            }
+            catch (Exception exception)
+            {
+                status.ForeColor = AppTheme.Error;
+                status.Text = exception.Message;
+            }
+        }
+
+        private void OpenOpenCodeFromCompletion()
+        {
+            try
+            {
+                OpenCodeApp.Launch();
+            }
+            catch (Exception exception)
+            {
+                status.ForeColor = AppTheme.Error;
+                status.Text = exception.Message;
+            }
+        }
+
+        private void OpenT3FromCompletion()
+        {
+            try
+            {
+                T3CodeApp.Launch();
             }
             catch (Exception exception)
             {

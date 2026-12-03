@@ -67,7 +67,10 @@ namespace FastAgent
             {
                 throw new ArgumentNullException("request");
             }
-            if (!request.InstallChatGpt && !request.InstallClaudeCode)
+            if (!request.InstallChatGpt &&
+                !request.InstallClaudeCode &&
+                !request.InstallOpenCode &&
+                !request.InstallT3)
             {
                 throw new UserFacingException("请至少选择一个软件。");
             }
@@ -169,6 +172,22 @@ namespace FastAgent
             {
                 ReportStep("claude", StepState.Skipped, "未选择 Claude Code", 55);
             }
+            if (request.InstallOpenCode)
+            {
+                RunOpenCodeInstall(tools);
+            }
+            else
+            {
+                ReportStep("opencode", StepState.Skipped, "未选择 OpenCode", 66);
+            }
+            if (request.InstallT3)
+            {
+                RunT3Install(tools);
+            }
+            else
+            {
+                ReportStep("t3", StepState.Skipped, "未选择 T3 Code", 68);
+            }
             RefreshInstalledTools(tools);
         }
 
@@ -189,7 +208,7 @@ namespace FastAgent
             ReportStep(
                 "config",
                 StepState.Running,
-                "正在准备 Codex CLI 深度清理",
+                "正在安装选中的客户端",
                 2);
             try
             {
@@ -198,7 +217,9 @@ namespace FastAgent
                     if (task == "migrate_auth_sources" ||
                         task == "apply_connection" ||
                         task == "prepare_chatgpt" ||
-                        task == "prepare_claude")
+                        task == "prepare_claude" ||
+                        task == "prepare_opencode" ||
+                        task == "prepare_t3")
                     {
                         continue;
                     }
@@ -215,101 +236,48 @@ namespace FastAgent
                         delegate(string line) { LogSanitized(line); });
                 authMigrationSession.CleanupPerformed = true;
 
-                bool codexCompleted = false;
-                try
-                {
-                    ReportStep(
-                        "config",
-                        StepState.Running,
-                        "正在安装或准备 Codex CLI",
-                        24);
-                    string codexPath = CodexCliManager.EnsureInstalled(
-                        delegate(string line) { LogSanitized(line); });
-                    ReportStep(
-                        "config",
-                        StepState.Running,
-                        "Codex CLI 正在清理旧登录、安装客户端并写入配置",
-                        28);
-                    CodexCliOnboardingResult onboarding =
-                        CodexCliOnboardingAgent.Run(
-                            codexPath,
-                            request,
-                            launcherApiKey,
-                            launcherRelayBaseUrl,
-                            launcherRelayModel,
-                            secretStore.TokenHelperPath,
-                            temporaryRoot,
-                            delegate(string line) { LogSanitized(line); },
-                            delegate(string activity) { ReportAgentActivity(activity); });
-                    codexCompleted = onboarding.Success;
-                    Log(
-                        "Codex CLI 接入完成：" +
-                        onboarding.Summary +
-                        (onboarding.InstalledClients.Length == 0
-                            ? ""
-                            : "；已安装客户端：" +
-                                String.Join("、", onboarding.InstalledClients)) +
-                        (onboarding.ChangedSources.Length == 0
-                            ? ""
-                            : "；变更来源：" +
-                                String.Join("、", onboarding.ChangedSources)));
-                }
-                catch (Exception cleanupException)
-                {
-                    Log(
-                        "Codex CLI 接入未完成，切换确定性兼容流程：" +
-                        cleanupException.Message);
-                    tools.Warnings.Add(
-                        "Codex CLI 接入未完成，已使用内置兼容安装与清理流程。");
-                    AuthMigrationService.ApplyCleanups(
-                        request,
-                        authMigrationSession,
-                        delegate(string line) { LogSanitized(line); });
-                }
+                AuthMigrationService.ApplyCleanups(
+                    request,
+                    authMigrationSession,
+                    delegate(string line) { LogSanitized(line); });
 
-                if (!codexCompleted)
+                if (request.InstallChatGpt)
                 {
-                    if (request.InstallChatGpt)
-                    {
-                        ExecuteOnboardingTask(
-                            "prepare_chatgpt",
-                            request,
-                            tools,
-                            temporaryRoot);
-                    }
-                    if (request.InstallClaudeCode)
-                    {
-                        ExecuteOnboardingTask(
-                            "prepare_claude",
-                            request,
-                            tools,
-                            temporaryRoot);
-                    }
                     ExecuteOnboardingTask(
-                        "apply_connection",
+                        "prepare_chatgpt",
                         request,
                         tools,
                         temporaryRoot);
                 }
-                else
+                if (request.InstallClaudeCode)
                 {
-                    RefreshInstalledTools(tools);
-                    EnsureSelectedToolsAreInstalled(request);
-                    VerifyConfiguredClients(request);
-                    ConnectionProfileStore.Save(new ConnectionProfile
-                    {
-                        ConnectionVersion = ErisedConnection.ProfileVersion,
-                        ConnectionKind = request.ConnectionKind,
-                        UseCustomRelay = request.UseCustomRelay,
-                        RelayBaseUrl = request.RelayBaseUrl,
-                        RelayModel = request.RelayModel
-                    });
-                    ReportStep(
-                        "config",
-                        StepState.Completed,
-                        "Codex CLI 已完成客户端安装、旧鉴权清理和连接配置",
-                        88);
+                    ExecuteOnboardingTask(
+                        "prepare_claude",
+                        request,
+                        tools,
+                        temporaryRoot);
                 }
+                if (request.InstallOpenCode)
+                {
+                    ExecuteOnboardingTask(
+                        "prepare_opencode",
+                        request,
+                        tools,
+                        temporaryRoot);
+                }
+                if (request.InstallT3)
+                {
+                    ExecuteOnboardingTask(
+                        "prepare_t3",
+                        request,
+                        tools,
+                        temporaryRoot);
+                }
+                ExecuteOnboardingTask(
+                    "apply_connection",
+                    request,
+                    tools,
+                    temporaryRoot);
             }
             catch
             {
@@ -351,6 +319,14 @@ namespace FastAgent
             if (request.InstallClaudeCode)
             {
                 tasks.Add("prepare_claude");
+            }
+            if (request.InstallOpenCode)
+            {
+                tasks.Add("prepare_opencode");
+            }
+            if (request.InstallT3)
+            {
+                tasks.Add("prepare_t3");
             }
             tasks.Add("migrate_auth_sources");
             tasks.Add("apply_connection");
@@ -420,6 +396,16 @@ namespace FastAgent
             if (task == "prepare_claude")
             {
                 RunClaudeInstall(temporaryRoot, tools, false);
+                return;
+            }
+            if (task == "prepare_opencode")
+            {
+                RunOpenCodeInstall(tools);
+                return;
+            }
+            if (task == "prepare_t3")
+            {
+                RunT3Install(tools);
                 return;
             }
             if (task == "apply_connection")
@@ -581,6 +567,48 @@ namespace FastAgent
                 {
                     throw new UserFacingException(
                         "Codex CLI 没有把 Claude Code 连接配置完整写入。");
+                }
+            }
+
+            if (request.InstallOpenCode)
+            {
+                string configPath = OpenCodeApp.ConfigPath(homeDirectory);
+                if (!File.Exists(configPath))
+                {
+                    throw new UserFacingException(
+                        "接入完成，但没有找到 OpenCode 配置。");
+                }
+                string config = File.ReadAllText(configPath, Encoding.UTF8);
+                if (!config.Contains(codexBaseUrl) || !config.Contains("\"provider\""))
+                {
+                    throw new UserFacingException("OpenCode 连接配置没有写完整。");
+                }
+            }
+
+            if (request.InstallT3)
+            {
+                string settingsPath = T3CodeApp.SettingsPath(homeDirectory);
+                if (!File.Exists(settingsPath))
+                {
+                    throw new UserFacingException("接入完成，但没有找到 T3 Code 配置。");
+                }
+                string settings = File.ReadAllText(settingsPath, Encoding.UTF8);
+                if (!settings.Contains("\"rivo-claude\"") ||
+                    !settings.Contains("\"rivo-codex\""))
+                {
+                    throw new UserFacingException("T3 Code 连接配置没有写完整。");
+                }
+                if (request.InstallOpenCode && !settings.Contains("\"rivo-opencode\""))
+                {
+                    throw new UserFacingException("T3 Code 没有写入 OpenCode 实例。");
+                }
+                string rivoCodexPath = Path.Combine(
+                    T3CodeApp.RivoCodexHome(homeDirectory),
+                    "config.toml");
+                if (!File.Exists(rivoCodexPath) ||
+                    !File.ReadAllText(rivoCodexPath, Encoding.UTF8).Contains(codexBaseUrl))
+                {
+                    throw new UserFacingException("T3 Code 的隔离 Codex 配置没有写完整。");
                 }
             }
         }
@@ -1319,6 +1347,42 @@ namespace FastAgent
             ReportStep("claude", StepState.Completed, "Claude Code 最新版本安装完成", 62);
         }
 
+        private void RunOpenCodeInstall(InstalledTools tools)
+        {
+            activeStep = "opencode";
+            ReportStep("opencode", StepState.Running, "正在下载 OpenCode", 64);
+            try
+            {
+                OpenCodeApp.InstallOrUpdate(delegate(string line) { Log(line); });
+                EnsureLocalBinOnPath();
+                ReportStep("opencode", StepState.Completed, "OpenCode 已就绪", 66);
+            }
+            catch (Exception exception)
+            {
+                tools.Warnings.Add("无法下载 OpenCode：" + exception.Message);
+                Log(exception.Message);
+                ReportStep("opencode", StepState.Skipped, "已跳过下载 OpenCode", 66);
+            }
+        }
+
+        private void RunT3Install(InstalledTools tools)
+        {
+            activeStep = "t3";
+            ReportStep("t3", StepState.Running, "正在下载 T3 Code", 67);
+            try
+            {
+                T3CodeApp.InstallOrUpdate(delegate(string line) { Log(line); });
+                EnsureLocalBinOnPath();
+                ReportStep("t3", StepState.Completed, "T3 Code 已就绪", 69);
+            }
+            catch (Exception exception)
+            {
+                tools.Warnings.Add("无法下载 T3 Code：" + exception.Message);
+                Log(exception.Message);
+                ReportStep("t3", StepState.Skipped, "已跳过下载 T3 Code", 69);
+            }
+        }
+
         private void ConfigureTools(
             InstallRequest request,
             InstalledTools tools,
@@ -1452,6 +1516,66 @@ namespace FastAgent
                 }
             }
 
+            if (request.InstallOpenCode)
+            {
+                string openAiBase;
+                string claudeBase;
+                string gptModel;
+                string claudeModel;
+                GetClientConnection(
+                    request,
+                    out openAiBase,
+                    out claudeBase,
+                    out gptModel,
+                    out claudeModel);
+                OpenCodeApp.ApplyRelay(
+                    homeDirectory,
+                    openAiBase,
+                    gptModel,
+                    claudeModel,
+                    apiKey);
+                if (String.IsNullOrWhiteSpace(OpenCodeApp.DetectPath()))
+                {
+                    tools.Warnings.Add("尚未找到 OpenCode，配置已写入。安装 OpenCode 后即可使用。");
+                }
+                Log("OpenCode 已写入中转站配置。");
+            }
+
+            if (request.InstallT3)
+            {
+                string openAiBase;
+                string claudeBase;
+                string gptModel;
+                string claudeModel;
+                GetClientConnection(
+                    request,
+                    out openAiBase,
+                    out claudeBase,
+                    out gptModel,
+                    out claudeModel);
+                T3CodeApp.ApplyRelay(
+                    homeDirectory,
+                    claudeBase,
+                    openAiBase,
+                    gptModel,
+                    claudeModel,
+                    apiKey,
+                    secretStore.TokenHelperPath,
+                    request.InstallOpenCode);
+                if (String.IsNullOrWhiteSpace(T3CodeApp.DetectPath()))
+                {
+                    tools.Warnings.Add("尚未找到 T3 Code，配置已写入。安装 T3 Code 后即可使用。");
+                }
+                if (String.IsNullOrWhiteSpace(ResolveClaudePath()) &&
+                    !ChatGptApp.Detect().IsInstalled &&
+                    String.IsNullOrWhiteSpace(OpenCodeApp.DetectPath()))
+                {
+                    tools.Warnings.Add(
+                        "T3 Code 是控制面。请再安装 Claude Code、ChatGPT/Codex 或 OpenCode，T3 才有可驱动的 agent。");
+                }
+                Log("T3 Code 已写入 Rivo Claude 和 Rivo Codex 实例。");
+            }
+
             RefreshInstalledTools(tools);
             tools.ConnectionLabel =
                 request.ConnectionKind == ConnectionKind.CustomRelay
@@ -1516,7 +1640,7 @@ namespace FastAgent
             }
 
             RemoveLegacyCodexCli(tools.Warnings);
-            ShortcutService.Create(tools.Warnings);
+            ShortcutService.Create(request, tools.Warnings);
         }
 
         private void RemoveLegacyCodexCli(IList<string> warnings)

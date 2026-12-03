@@ -16,6 +16,11 @@ namespace FastAgent
 
         public static void Create(IList<string> warnings)
         {
+            Create(null, warnings);
+        }
+
+        public static void Create(InstallRequest request, IList<string> warnings)
+        {
             string applicationPath = EnsureStableApplication(warnings);
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             RemoveLegacyShortcuts(desktop, warnings);
@@ -30,8 +35,13 @@ namespace FastAgent
                     warnings),
                 warnings);
 
-            ChatGptAppInfo chatGpt = ChatGptApp.Detect();
-            if (chatGpt.IsInstalled &&
+            bool includeChatGpt = request == null || request.InstallChatGpt;
+            bool includeClaude = request == null || request.InstallClaudeCode;
+            ChatGptAppInfo chatGpt = includeChatGpt
+                ? ChatGptApp.Detect()
+                : new ChatGptAppInfo();
+            if (includeChatGpt &&
+                chatGpt.IsInstalled &&
                 !String.IsNullOrWhiteSpace(chatGpt.PackageFamilyName))
             {
                 string explorer = Path.Combine(
@@ -49,20 +59,55 @@ namespace FastAgent
                     warnings);
             }
 
-            string claudePath = ToolLocator.FindClaude();
-            if (!String.IsNullOrWhiteSpace(claudePath))
+            if (includeClaude)
             {
-                CreateLink(
-                    Path.Combine(desktop, "Claude Code.lnk"),
-                    "",
-                    "Claude Code",
-                    claudePath,
-                    Environment.GetFolderPath(
-                        Environment.SpecialFolder.UserProfile),
-                    SafeIconPath(
-                        delegate { return ShortcutIconService.ClaudePath; },
-                        warnings),
-                    warnings);
+                string claudePath = ToolLocator.FindClaude();
+                if (!String.IsNullOrWhiteSpace(claudePath))
+                {
+                    CreateLink(
+                        Path.Combine(desktop, "Claude Code.lnk"),
+                        "",
+                        "Claude Code",
+                        claudePath,
+                        Environment.GetFolderPath(
+                            Environment.SpecialFolder.UserProfile),
+                        SafeIconPath(
+                            delegate { return ShortcutIconService.ClaudePath; },
+                            warnings),
+                        warnings);
+                }
+            }
+            if (request != null && request.InstallOpenCode)
+            {
+                string openCodePath = OpenCodeApp.DetectPath();
+                if (!String.IsNullOrWhiteSpace(openCodePath))
+                {
+                    CreateLink(
+                        Path.Combine(desktop, "OpenCode.lnk"),
+                        "",
+                        "OpenCode",
+                        openCodePath,
+                        Environment.GetFolderPath(
+                            Environment.SpecialFolder.UserProfile),
+                        null,
+                        warnings);
+                }
+            }
+            if (request != null && request.InstallT3)
+            {
+                string t3Path = T3CodeApp.DetectPath();
+                if (!String.IsNullOrWhiteSpace(t3Path))
+                {
+                    CreateLink(
+                        Path.Combine(desktop, "T3 Code.lnk"),
+                        "",
+                        "T3 Code",
+                        t3Path,
+                        Environment.GetFolderPath(
+                            Environment.SpecialFolder.UserProfile),
+                        null,
+                        warnings);
+                }
             }
             SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
         }

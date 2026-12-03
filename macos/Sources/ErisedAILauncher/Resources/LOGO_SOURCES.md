@@ -12,6 +12,7 @@
 - Cursor icon: extracted from the official `Cursor.app` icns on this Mac.
 - Cline icon: rasterized from the public ToC `cline.webp` asset.
 - Gemini icon: a local sparkle mark for Gemini CLI.
+- OpenCode, Crush, Aider, Continue, Roo Code, Goose, and T3 Code icons: local geometric marks for those community harnesses.
 
 These marks are used only to identify the corresponding third-party clients.
-This product is not affiliated with or endorsed by OpenAI, Anthropic, Cursor, Google, or Cline.
+This product is not affiliated with or endorsed by OpenAI, Anthropic, Cursor, Google, Cline, or those community projects.

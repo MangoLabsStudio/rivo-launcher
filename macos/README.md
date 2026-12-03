@@ -30,8 +30,9 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 ### 客户端范围
 
-- 自动下载安装：ChatGPT、Claude Desktop、Claude Code。
+- 自动下载安装：ChatGPT、Claude Desktop、Claude Code、OpenCode、T3 Code。
 - 仅自动配置：Cursor、Gemini CLI、Cline。
+- T3 Code 是控制面：写入 `~/.t3/userdata/settings.json` 的 Rivo Claude / Rivo Codex 实例，并把 Codex 连到独立的 `~/.codex-rivo`。它会驱动本机已有的 Claude Code、Codex 或 OpenCode，不会在只勾选 T3 时强行安装 ChatGPT 或 Claude Code。
 
 ## 构建
 
@@ -47,7 +48,7 @@ CLT 6.1.2 同时带了 `module.modulemap` 和 `bridging.modulemap`，都会定�
 产物位于 `dist/`：
 
 - `Rivo Launcher.app`（Universal：`arm64` + `x86_64`）
-- `Rivo-Launcher-1.0.1-macOS.zip`
+- `Rivo-Launcher-1.0.2-macOS.zip`
 - `self-test.log`
 
 单独跑自检：

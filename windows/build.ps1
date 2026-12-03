@@ -10,7 +10,7 @@ $sourceFiles = Get-ChildItem (Join-Path $root "src") -Recurse -Filter "*.cs" |
     Select-Object -ExpandProperty FullName
 $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $framework = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319"
-$version = "1.0.1"
+$version = "1.0.2"
 $output = Join-Path $dist "Rivo Launcher.exe"
 $setupSource = Join-Path $root "installer\Setup.cs"
 $setupOutput = Join-Path $dist "Rivo Launcher Setup.exe"

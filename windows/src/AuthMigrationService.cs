@@ -292,6 +292,16 @@ namespace FastAgent
                 AddPath(paths, Path.Combine(claudeHome, ".claude.json"));
                 AddPath(paths, Path.Combine(home, ".claude.json"));
             }
+            if (request.InstallOpenCode)
+            {
+                AddPath(paths, OpenCodeApp.ConfigPath(home));
+            }
+            if (request.InstallT3)
+            {
+                AddPath(paths, T3CodeApp.SettingsPath(home));
+                AddPath(paths, Path.Combine(T3CodeApp.RivoCodexHome(home), "config.toml"));
+                AddPath(paths, Path.Combine(T3CodeApp.RivoCodexHome(home), "auth.json"));
+            }
             AddPath(paths, Path.Combine(home, ".cc-switch", "settings.json"));
             AddPath(paths, Path.Combine(home, ".cc-switch", "live-state.json"));
             AddPath(paths, Path.Combine(home, ".cc-switch", "config.json"));
@@ -344,6 +354,15 @@ namespace FastAgent
             if (request.InstallClaudeCode)
             {
                 names.Add("claude");
+            }
+            if (request.InstallOpenCode)
+            {
+                names.Add("opencode");
+            }
+            if (request.InstallT3)
+            {
+                names.Add("T3 Code");
+                names.Add("t3");
             }
             return names.ToArray();
         }

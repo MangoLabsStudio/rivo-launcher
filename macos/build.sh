@@ -10,7 +10,7 @@ APP="$DIST/Rivo Launcher.app"
 MACOS="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
 BIN="$DIST/ErisedAILauncher"
-VERSION="1.0.1"
+VERSION="1.0.2"
 ZIP="$DIST/Rivo-Launcher-$VERSION-macOS.zip"
 ARCHS="${ARCHS:-arm64 x86_64}"
 

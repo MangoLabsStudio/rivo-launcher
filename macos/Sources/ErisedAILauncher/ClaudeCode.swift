@@ -66,7 +66,6 @@ enum ClaudeCode {
             )
             return
         }
-        NSWorkspace.shared.open(URL(string: "https://claude.ai/download")!)
     }
 
     static func installOrUpdate(log: @escaping (String) -> Void) throws -> String {
@@ -96,7 +95,7 @@ enum ClaudeCode {
                 let percent = Int((Double(completed) / Double(total)) * 100)
                 if percent >= lastProgress + 2 || percent == 100 {
                     lastProgress = percent
-                    log("Claude Code 下载进度 \(percent)%")
+                    log(L10n.shared.format("claude.progress", percent))
                 }
             }
         }

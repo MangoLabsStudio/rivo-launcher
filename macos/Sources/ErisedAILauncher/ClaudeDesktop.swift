@@ -30,7 +30,7 @@ enum ClaudeDesktopApp {
         }
 
         let release = try resolveRelease()
-        log("正在下载 Claude Desktop \(release.version)…")
+        log(L10n.shared.format("desktop.downloading", release.version))
         let archive = FileManager.default.temporaryDirectory
             .appendingPathComponent("Claude-\(release.version).zip")
         var lastProgress = -1
@@ -44,7 +44,7 @@ enum ClaudeDesktopApp {
             let percent = Int((Double(completed) / Double(total)) * 100)
             if percent >= lastProgress + 2 || percent == 100 {
                 lastProgress = percent
-                log("Claude Desktop 下载进度 \(percent)%")
+                log(L10n.shared.format("desktop.progress", percent))
             }
         }
         defer { try? FileManager.default.removeItem(at: archive) }
@@ -182,9 +182,7 @@ enum ClaudeDesktopApp {
     static func open() {
         if let location = detect().location {
             NSWorkspace.shared.open(location)
-            return
         }
-        NSWorkspace.shared.open(downloadPage)
     }
 
     static func libraryRoot() -> URL {
@@ -203,7 +201,7 @@ enum ClaudeDesktopApp {
     static func applyRelay(baseURL: String, model: String, apiKey: String) throws {
         let liveHome = FileManager.default.homeDirectoryForCurrentUser.path
         if AppPaths.homeDirectory.path == liveHome, isRunning() {
-            throw UserFacingError(message: "请先完全退出 Claude Desktop，再一键配置。")
+            throw L10n.shared.error("err.quit.desktop")
         }
         let library = libraryRoot()
         try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)

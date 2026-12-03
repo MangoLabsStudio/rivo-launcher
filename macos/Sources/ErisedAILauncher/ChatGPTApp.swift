@@ -29,9 +29,7 @@ enum ChatGPTApp {
     static func open() {
         if let location = detect().location {
             NSWorkspace.shared.open(location)
-            return
         }
-        NSWorkspace.shared.open(downloadPage)
     }
 
     static func isRunning() -> Bool {
@@ -42,12 +40,12 @@ enum ChatGPTApp {
 
     static func installOrUpdate(log: @escaping (String) -> Void) throws -> ChatGPTAppInfo {
         if let current = detect().location {
-            log("已检测到 ChatGPT 桌面版：\(current.path)")
+            log(L10n.shared.format("chatgpt.found", current.path))
             return detect()
         }
-        log("正在下载 ChatGPT 桌面版（优先启动器镜像，无需 VPN）…")
+        log(L10n.shared.t("chatgpt.downloading"))
         let enclosure = try resolveEnclosure(log: log)
-        log("正在下载 ChatGPT \(enclosure.version)…")
+        log(L10n.shared.format("chatgpt.downloading.ver", enclosure.version))
         let zip = FileManager.default.temporaryDirectory
             .appendingPathComponent("ErisedAILauncher-ChatGPT-\(enclosure.version).zip")
         try Downloader.downloadFirst(
@@ -58,7 +56,7 @@ enum ChatGPTApp {
         ) { completed, total in
             if total > 0 {
                 let percent = Int((Double(completed) / Double(total)) * 100)
-                log("ChatGPT 下载进度 \(percent)%")
+                log(L10n.shared.format("chatgpt.progress", percent))
             }
         }
         let extractRoot = FileManager.default.temporaryDirectory
@@ -103,9 +101,8 @@ enum ChatGPTApp {
             }
         }
         guard let installed else {
-            NSWorkspace.shared.open(downloadPage)
             throw UserFacingError(
-                message: "无法自动放入应用程序文件夹。已打开官方下载页，请手动安装 ChatGPT 后重试。\(lastError.map { "（\($0.localizedDescription)）" } ?? "")"
+                message: "无法自动放入应用程序文件夹。\(lastError.map { "（\($0.localizedDescription)）" } ?? "")"
             )
         }
         log("ChatGPT 已安装到 \(installed.path)")
