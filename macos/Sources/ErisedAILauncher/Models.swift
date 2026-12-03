@@ -35,6 +35,10 @@ struct ConnectionProfile: Codable {
     var installCursor: Bool
     var installGemini: Bool
     var installCline: Bool
+    var installOpenCode: Bool = false
+    var installT3: Bool = false
+    var installKilo: Bool = false
+    var customClient: String = ""
 }
 
 struct InstallRequest {
@@ -48,6 +52,10 @@ struct InstallRequest {
     var installCursor: Bool
     var installGemini: Bool
     var installCline: Bool
+    var installOpenCode: Bool = false
+    var installT3: Bool = false
+    var installKilo: Bool = false
+    var customClient: String = ""
     var useCustomRelay: Bool
     var relayBaseUrl: String
     var relayModel: String
@@ -65,10 +73,22 @@ struct InstallUpdate {
 }
 
 extension InstallRequest {
+    var trimmedCustomClient: String {
+        customClient.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasCustomClient: Bool {
+        !trimmedCustomClient.isEmpty
+    }
+
     var selectedClientCount: Int {
-        [installChatGPT, installClaudeCode, installClaudeDesktop, installCursor, installGemini, installCline]
+        [
+            installChatGPT, installClaudeCode, installClaudeDesktop, installCursor,
+            installGemini, installCline, installOpenCode, installT3, installKilo
+        ]
             .filter { $0 }
             .count
+            + (hasCustomClient ? 1 : 0)
     }
 
     var isOfficialBundle: Bool {
@@ -78,10 +98,29 @@ extension InstallRequest {
             && !installCursor
             && !installGemini
             && !installCline
+            && !installOpenCode
+            && !installT3
+            && !installKilo
+            && !hasCustomClient
     }
 
     var allowsConfiguration: Bool {
-        selectedClientCount == 1 || isOfficialBundle
+        selectedClientCount >= 1
+    }
+
+    var selectedClientNames: [String] {
+        var names: [String] = []
+        if installChatGPT { names.append("ChatGPT") }
+        if installClaudeDesktop { names.append("Claude Desktop") }
+        if installClaudeCode { names.append("Claude Code") }
+        if installCursor { names.append("Cursor") }
+        if installGemini { names.append("Gemini CLI") }
+        if installCline { names.append("Cline") }
+        if installOpenCode { names.append("OpenCode") }
+        if installT3 { names.append("T3 Code") }
+        if installKilo { names.append("Kilo Code") }
+        if hasCustomClient { names.append(trimmedCustomClient) }
+        return names
     }
 }
 
@@ -159,6 +198,19 @@ enum ErisedRelayAPI {
         return ids.first { $0.lowercased().hasPrefix("claude") } ?? defaultClaudeModel
     }
 
+    static func preferredGeminiModel(in ids: [String]) -> String {
+        let preferred = [
+            "gemini-3.8-flash", "gemini-3.1-pro", "gemini-3-flash",
+            "gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.7-flash"
+        ]
+        for name in preferred where ids.contains(name) {
+            return name
+        }
+        return ids.first { $0.lowercased().hasPrefix("gemini") }
+            ?? ids.first { $0.lowercased().contains("gemini") }
+            ?? defaultClientModel
+    }
+
     static func normalizeOrigin(_ value: String) throws -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let uri = URL(string: trimmed),
@@ -169,10 +221,10 @@ enum ErisedRelayAPI {
               uri.fragment == nil,
               let host = uri.host, !host.isEmpty
         else {
-            throw UserFacingError(message: "中转站地址必须是完整的 HTTPS 地址。")
+            throw L10n.shared.error("err.origin.https")
         }
         if scheme == "http" && !isLocalHost(host) {
-            throw UserFacingError(message: "公网中转站必须使用 HTTPS；只有本机地址可以使用 HTTP。")
+            throw L10n.shared.error("err.origin.http")
         }
         var builder = uri.absoluteString
         if let fragmentRange = builder.range(of: "#") {
@@ -197,7 +249,7 @@ enum ErisedRelayAPI {
     static func classify(_ origin: String) throws -> (ConnectionKind, String, Bool) {
         let normalized = try normalizeOrigin(origin)
         guard let host = URL(string: normalized)?.host?.lowercased() else {
-            throw UserFacingError(message: "中转站 URL 格式不正确。")
+            throw L10n.shared.error("err.origin.format")
         }
         if host == "api.deepseek.com" {
             return (.deepSeekOfficial, "https://api.deepseek.com/v1", false)

@@ -313,29 +313,15 @@ namespace FastAgent
             }
 
             Rectangle logoBounds = new Rectangle(9, (Height - 28) / 2, 28, 28);
-            Color logoFill = Glyph == ToolGlyphKind.ChatGpt
-                ? Color.FromArgb(242, 245, 249)
-                : Color.FromArgb(52, 37, 32);
+            Color logoFill = ToolGlyphPalette.Fill(Glyph);
             using (GraphicsPath logoPath = AppTheme.RoundedRectangle(logoBounds, 7))
             using (SolidBrush logoBrush = new SolidBrush(logoFill))
             {
                 eventArgs.Graphics.FillPath(logoBrush, logoPath);
             }
-            Bitmap logo = Glyph == ToolGlyphKind.ChatGpt
-                ? EmbeddedAssets.ChatGptLogo
-                : EmbeddedAssets.ClaudeLogo;
-            if (logo != null)
+            if (!ToolGlyphPalette.DrawLogo(eventArgs.Graphics, Glyph, logoBounds))
             {
-                int inset = Glyph == ToolGlyphKind.ChatGpt ? 5 : 6;
-                eventArgs.Graphics.DrawImage(
-                    logo,
-                    new Rectangle(
-                        logoBounds.Left + inset,
-                        logoBounds.Top + inset,
-                        logoBounds.Width - inset * 2,
-                        logoBounds.Height - inset * 2),
-                    new Rectangle(0, 0, logo.Width, logo.Height),
-                    GraphicsUnit.Pixel);
+                ToolGlyphPalette.DrawMark(eventArgs.Graphics, Glyph, logoBounds);
             }
 
             TextRenderer.DrawText(
@@ -809,12 +795,8 @@ namespace FastAgent
             }
 
             Rectangle glyphBounds = new Rectangle(18, (Height - 48) / 2, 48, 48);
-            Color glyphFirst = Glyph == ToolGlyphKind.ChatGpt
-                ? Color.FromArgb(247, 249, 252)
-                : Color.FromArgb(55, 38, 32);
-            Color glyphSecond = Glyph == ToolGlyphKind.ChatGpt
-                ? Color.FromArgb(218, 225, 234)
-                : Color.FromArgb(31, 24, 21);
+            Color glyphFirst = ToolGlyphPalette.Fill(Glyph);
+            Color glyphSecond = ToolGlyphPalette.FillDark(Glyph);
             using (GraphicsPath glyphPath = AppTheme.RoundedRectangle(glyphBounds, 9))
             using (LinearGradientBrush glyphBrush = new LinearGradientBrush(
                 glyphBounds,
@@ -894,22 +876,12 @@ namespace FastAgent
 
         private void DrawOptionGlyph(Graphics graphics, Rectangle bounds)
         {
-            Bitmap logo = Glyph == ToolGlyphKind.ChatGpt
-                ? EmbeddedAssets.ChatGptLogo
-                : EmbeddedAssets.ClaudeLogo;
-            if (logo != null)
+            if (ToolGlyphPalette.DrawLogo(graphics, Glyph, bounds))
             {
-                int inset = Glyph == ToolGlyphKind.ChatGpt ? 8 : 9;
-                Rectangle imageBounds = new Rectangle(
-                    bounds.Left + inset,
-                    bounds.Top + inset,
-                    bounds.Width - inset * 2,
-                    bounds.Height - inset * 2);
-                graphics.DrawImage(
-                    logo,
-                    imageBounds,
-                    new Rectangle(0, 0, logo.Width, logo.Height),
-                    GraphicsUnit.Pixel);
+                return;
+            }
+            if (ToolGlyphPalette.DrawMark(graphics, Glyph, bounds))
+            {
                 return;
             }
 
@@ -1003,7 +975,103 @@ namespace FastAgent
     internal enum ToolGlyphKind
     {
         ChatGpt,
-        ClaudeCode
+        ClaudeCode,
+        OpenCode,
+        T3
+    }
+
+    internal static class ToolGlyphPalette
+    {
+        public static Color Fill(ToolGlyphKind glyph)
+        {
+            if (glyph == ToolGlyphKind.ChatGpt)
+            {
+                return Color.FromArgb(247, 249, 252);
+            }
+            if (glyph == ToolGlyphKind.OpenCode)
+            {
+                return Color.FromArgb(18, 24, 38);
+            }
+            if (glyph == ToolGlyphKind.T3)
+            {
+                return Color.FromArgb(26, 29, 39);
+            }
+            return Color.FromArgb(55, 38, 32);
+        }
+
+        public static Color FillDark(ToolGlyphKind glyph)
+        {
+            if (glyph == ToolGlyphKind.ChatGpt)
+            {
+                return Color.FromArgb(218, 225, 234);
+            }
+            if (glyph == ToolGlyphKind.OpenCode)
+            {
+                return Color.FromArgb(10, 14, 24);
+            }
+            if (glyph == ToolGlyphKind.T3)
+            {
+                return Color.FromArgb(16, 18, 26);
+            }
+            return Color.FromArgb(31, 24, 21);
+        }
+
+        public static bool DrawLogo(Graphics graphics, ToolGlyphKind glyph, Rectangle bounds)
+        {
+            Bitmap logo = null;
+            int inset = 8;
+            if (glyph == ToolGlyphKind.ChatGpt)
+            {
+                logo = EmbeddedAssets.ChatGptLogo;
+                inset = Math.Max(5, bounds.Width / 6);
+            }
+            else if (glyph == ToolGlyphKind.ClaudeCode)
+            {
+                logo = EmbeddedAssets.ClaudeLogo;
+                inset = Math.Max(6, bounds.Width / 6);
+            }
+            if (logo == null)
+            {
+                return false;
+            }
+            graphics.DrawImage(
+                logo,
+                new Rectangle(
+                    bounds.Left + inset,
+                    bounds.Top + inset,
+                    bounds.Width - inset * 2,
+                    bounds.Height - inset * 2),
+                new Rectangle(0, 0, logo.Width, logo.Height),
+                GraphicsUnit.Pixel);
+            return true;
+        }
+
+        public static bool DrawMark(Graphics graphics, ToolGlyphKind glyph, Rectangle bounds)
+        {
+            if (glyph != ToolGlyphKind.OpenCode && glyph != ToolGlyphKind.T3)
+            {
+                return false;
+            }
+            string mark = glyph == ToolGlyphKind.OpenCode ? "OC" : "T3";
+            using (Font font = new Font(
+                "Segoe UI",
+                Math.Max(8f, bounds.Width * 0.28f),
+                FontStyle.Bold,
+                GraphicsUnit.Pixel))
+            using (SolidBrush brush = new SolidBrush(Color.White))
+            {
+                TextRenderer.DrawText(
+                    graphics,
+                    mark,
+                    font,
+                    bounds,
+                    Color.White,
+                    TextFormatFlags.HorizontalCenter |
+                    TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPadding);
+            }
+            return true;
+        }
     }
 
     internal sealed class ToolGlyph : Control
@@ -1026,12 +1094,8 @@ namespace FastAgent
             AppTheme.Prepare(eventArgs.Graphics);
             eventArgs.Graphics.Clear(Parent == null ? AppTheme.Surface : Parent.BackColor);
             Rectangle bounds = new Rectangle(1, 1, Width - 2, Height - 2);
-            Color first = Glyph == ToolGlyphKind.ChatGpt
-                ? Color.FromArgb(247, 249, 252)
-                : Color.FromArgb(55, 38, 32);
-            Color second = Glyph == ToolGlyphKind.ChatGpt
-                ? Color.FromArgb(218, 225, 234)
-                : Color.FromArgb(31, 24, 21);
+            Color first = ToolGlyphPalette.Fill(Glyph);
+            Color second = ToolGlyphPalette.FillDark(Glyph);
             using (GraphicsPath path = AppTheme.RoundedRectangle(bounds, Math.Max(8, Width / 4)))
             using (LinearGradientBrush brush = new LinearGradientBrush(
                 bounds,
@@ -1042,41 +1106,14 @@ namespace FastAgent
                 eventArgs.Graphics.FillPath(brush, path);
             }
 
-            if (Glyph == ToolGlyphKind.ChatGpt)
+            if (ToolGlyphPalette.DrawLogo(eventArgs.Graphics, Glyph, bounds))
             {
-                Bitmap chatGpt = EmbeddedAssets.ChatGptLogo;
-                if (chatGpt != null)
-                {
-                    int inset = Math.Max(5, Width / 5);
-                    eventArgs.Graphics.DrawImage(
-                        chatGpt,
-                        new Rectangle(
-                            inset,
-                            inset,
-                            Width - inset * 2,
-                            Height - inset * 2),
-                        new Rectangle(0, 0, chatGpt.Width, chatGpt.Height),
-                        GraphicsUnit.Pixel);
-                    return;
-                }
+                return;
             }
-            else
+
+            if (ToolGlyphPalette.DrawMark(eventArgs.Graphics, Glyph, bounds))
             {
-                Bitmap claude = EmbeddedAssets.ClaudeLogo;
-                if (claude != null)
-                {
-                    int inset = Math.Max(5, Width / 5);
-                    eventArgs.Graphics.DrawImage(
-                        claude,
-                        new Rectangle(
-                            inset,
-                            inset,
-                            Width - inset * 2,
-                            Height - inset * 2),
-                        new Rectangle(0, 0, claude.Width, claude.Height),
-                        GraphicsUnit.Pixel);
-                    return;
-                }
+                return;
             }
 
             using (Pen pen = new Pen(Color.White, Math.Max(1.6f, Width * 0.055f)))

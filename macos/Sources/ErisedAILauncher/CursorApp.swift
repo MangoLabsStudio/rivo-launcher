@@ -33,9 +33,24 @@ enum CursorApp {
     static func open() {
         if let location = detect().location {
             NSWorkspace.shared.open(location)
-            return
         }
-        NSWorkspace.shared.open(downloadPage)
+    }
+
+    static func installOrUpdate(log: @escaping (String) -> Void) throws -> CursorAppInfo {
+        if let current = detect().location {
+            log("Cursor is ready: \(current.path)")
+            return detect()
+        }
+        let release = try DirectInstall.resolveCursorDMG()
+        log("Downloading Cursor \(release.version)…")
+        let dmg = try DirectInstall.download([release.url], named: "Cursor-\(release.version).dmg", log: log)
+        defer { try? FileManager.default.removeItem(at: dmg) }
+        _ = try DirectInstall.installAppFromDMG(dmg: dmg, appName: "Cursor.app", log: log)
+        let installed = detect()
+        guard installed.isInstalled else {
+            throw UserFacingError(message: "Cursor 下载完成，但没有找到 Cursor.app。")
+        }
+        return installed
     }
 }
 
@@ -55,7 +70,7 @@ enum CursorSettingsStore {
     static func applyRelay(baseURL: String, model: String, apiKey: String) throws {
         if AppPaths.homeDirectory.path == FileManager.default.homeDirectoryForCurrentUser.path,
            CursorApp.isRunning() {
-            throw UserFacingError(message: "请先完全退出 Cursor，再点击一键配置。")
+            throw L10n.shared.error("err.quit.cursor")
         }
         let db = databaseURL()
         try FileManager.default.createDirectory(

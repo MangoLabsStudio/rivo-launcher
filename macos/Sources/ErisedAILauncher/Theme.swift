@@ -124,6 +124,7 @@ struct LabeledField: View {
     var placeholder: String
     var secret: Bool = false
     @State private var reveal = false
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -142,7 +143,7 @@ struct LabeledField: View {
                 .font(.system(size: 14, design: .monospaced))
                 .foregroundStyle(Palette.ink)
                 if secret {
-                    Button(reveal ? "隐藏" : "显示") { reveal.toggle() }
+                    Button(reveal ? l10n.t("reveal.hide") : l10n.t("reveal.show")) { reveal.toggle() }
                         .buttonStyle(.plain)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Palette.accent)

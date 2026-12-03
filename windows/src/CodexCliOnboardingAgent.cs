@@ -436,18 +436,27 @@ namespace FastAgent
             File.WriteAllText(path, schema, new UTF8Encoding(false));
         }
 
+        internal static string SelectedClientSummary(InstallRequest request)
+        {
+            List<string> names = new List<string>();
+            if (request.InstallChatGpt) names.Add("ChatGPT desktop Codex");
+            if (request.InstallClaudeCode) names.Add("Claude Code");
+            if (request.InstallOpenCode) names.Add("OpenCode");
+            if (request.InstallT3) names.Add("T3 Code");
+            if (names.Count == 0) return "none";
+            if (names.Count == 1) return names[0] + " only";
+            if (names.Count == 2) return names[0] + " and " + names[1];
+            return String.Join(", ", names.GetRange(0, names.Count - 1).ToArray()) +
+                ", and " + names[names.Count - 1];
+        }
+
         internal static string BuildPrompt(
             InstallRequest request,
             string backupRoot,
             string workRoot,
             string clientTokenHelperPath)
         {
-            string selected =
-                request.InstallChatGpt && request.InstallClaudeCode
-                    ? "ChatGPT desktop Codex and Claude Code"
-                    : request.InstallChatGpt
-                        ? "ChatGPT desktop Codex only"
-                        : "Claude Code only";
+            string selected = SelectedClientSummary(request);
             string codexBaseUrl;
             string claudeBaseUrl;
             string clientModel = request.RelayModel ?? String.Empty;
@@ -492,14 +501,27 @@ namespace FastAgent
                       "default ~/.claude, relevant environment variables, Credential Manager " +
                       "entries, VS Code state, WSL state and CC Switch state.\n"
                     : "Claude Code is NOT selected. Do not read, log out, clean, install, " +
-                      "update, configure, start or verify Claude Code or its auth.\n");
+                      "update, configure, start or verify Claude Code or its auth.\n") +
+                (request.InstallOpenCode
+                    ? "OpenCode is selected. Write %USERPROFILE%\\.config\\opencode\\opencode.json " +
+                      "with both provider (1.x) and providers (2.x) Rivo OpenAI-compatible blocks.\n"
+                    : "OpenCode is NOT selected. Do not read, clean, install, update, configure, " +
+                      "start or verify OpenCode.\n") +
+                (request.InstallT3
+                    ? "T3 Code is selected. Install T3 Code from winget T3Tools.T3Code or GitHub " +
+                      "pingdotgg/t3code when missing. Merge %USERPROFILE%\\.t3\\userdata\\settings.json " +
+                      "providerInstances rivo-claude and rivo-codex, and write %USERPROFILE%\\.codex-rivo.\n"
+                    : "T3 Code is NOT selected. Do not read, clean, install, update, configure, " +
+                      "start or verify T3 Code, ~/.t3 or ~/.codex-rivo.\n");
 
             string logoutInstruction =
                 request.InstallChatGpt && request.InstallClaudeCode
                     ? "Run official `codex logout` and `claude auth logout` before removing their files.\n"
                     : request.InstallChatGpt
                         ? "Run official `codex logout` before removing Codex files.\n"
-                        : "Run official `claude auth logout` before removing Claude files.\n";
+                        : request.InstallClaudeCode
+                            ? "Run official `claude auth logout` before removing Claude files.\n"
+                            : "Do not run Codex or Claude logout.\n";
 
             string installInstruction =
                 (request.InstallChatGpt
@@ -508,6 +530,12 @@ namespace FastAgent
                 (request.InstallClaudeCode
                     ? "If Claude Code is missing, install it with the official Anthropic.ClaudeCode package "
                         + "or the official downloads.claude.ai release and run `install latest`. "
+                    : "") +
+                (request.InstallOpenCode
+                    ? "If OpenCode is missing, install the official opencode-windows zip into %USERPROFILE%\\.local\\bin. "
+                    : "") +
+                (request.InstallT3
+                    ? "If T3 Code is missing, install it with winget T3Tools.T3Code or the GitHub desktop exe. "
                     : "") +
                 "If a selected client is already installed and `--version` succeeds, preserve that " +
                 "working version during onboarding and do not download an update merely because a newer " +
@@ -522,6 +550,12 @@ namespace FastAgent
                     ? "Configure Claude settings.json with ANTHROPIC_BASE_URL, ANTHROPIC_MODEL, "
                         + "fallback model and this exact apiKeyHelper command string: " +
                         claudeKeyHelperCommand + ". "
+                    : "") +
+                (request.InstallOpenCode
+                    ? "Set OpenCode provider.rivo and providers.rivo to the OpenAI-compatible base URL and key. "
+                    : "") +
+                (request.InstallT3
+                    ? "Merge T3 providerInstances rivo-claude and rivo-codex. Point rivo-codex at ~/.codex-rivo. "
                     : "") +
                 "Never apply the new connection to an unselected client.\n";
 

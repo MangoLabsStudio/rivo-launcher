@@ -6,6 +6,16 @@ enum CodexCLI {
         string: "https://github.com/openai/codex/releases/download/rust-v\(releaseVersion)/install.sh"
     )!
 
+    static func detectExisting() -> URL? {
+        let bundled = AppPaths.toolsRoot.appendingPathComponent("codex-cli/bin/codex")
+        if isComplete(bundled.deletingLastPathComponent()) { return bundled }
+        if let path = RelayConfigIO.detectExecutable(["codex"]) {
+            let url = URL(fileURLWithPath: path)
+            if isComplete(url.deletingLastPathComponent()) { return url }
+        }
+        return nil
+    }
+
     static func ensureInstalled(log: @escaping (String) -> Void) throws -> URL {
         let root = AppPaths.toolsRoot.appendingPathComponent("codex-cli", isDirectory: true)
         let installDirectory = root.appendingPathComponent("bin", isDirectory: true)

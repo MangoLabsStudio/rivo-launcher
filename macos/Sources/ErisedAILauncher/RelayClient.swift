@@ -3,17 +3,17 @@ import Foundation
 enum RelayClient {
     static func validate(apiKey: String, origin: String, model: String = "") throws -> [String] {
         guard ErisedRelayAPI.isPlausibleRelayKey(apiKey) else {
-            throw UserFacingError(message: "API Key 不完整，请重新复制后再试。")
+            throw L10n.shared.error("err.incomplete")
         }
         let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedModel.isEmpty,
            trimmedModel.count > 160 || trimmedModel.contains(where: { $0.isWhitespace || $0 == "\"" || $0 == "'" }) {
-            throw UserFacingError(message: "Model Name 不能包含空格、引号或控制字符。")
+            throw L10n.shared.error("err.model.chars")
         }
 
         let base = try ErisedRelayAPI.openAIBase(origin)
         guard let url = URL(string: base + "/models") else {
-            throw UserFacingError(message: "中转站地址无效。")
+            throw L10n.shared.error("err.origin")
         }
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.setValue("Bearer \(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
@@ -30,30 +30,30 @@ enum RelayClient {
             semaphore.signal()
         }.resume()
         if semaphore.wait(timeout: .now() + 30) == .timedOut {
-            throw UserFacingError(message: "连接 Rivo 超时，请检查网络后重试。")
+            throw L10n.shared.error("err.timeout")
         }
         if capturedError != nil {
-            throw UserFacingError(message: "无法连接 Rivo，请检查网络或代理设置后重试。")
+            throw L10n.shared.error("err.connect")
         }
         guard let http = capturedResponse as? HTTPURLResponse else {
-            throw UserFacingError(message: "Rivo 暂时无法验证 Key，请稍后重试。")
+            throw L10n.shared.error("err.verify")
         }
         if http.statusCode == 401 || http.statusCode == 403 {
-            throw UserFacingError(message: "Rivo API Key 无效，或当前账号没有模型权限。")
+            throw L10n.shared.error("err.forbidden")
         }
         if http.statusCode == 429 {
-            throw UserFacingError(message: "Rivo 接口请求太频繁，请稍后再试。")
+            throw L10n.shared.error("err.busy")
         }
         guard (200...299).contains(http.statusCode), let capturedData else {
-            throw UserFacingError(message: "Rivo 暂时无法验证 Key，请稍后重试。")
+            throw L10n.shared.error("err.verify")
         }
 
         let ids = parseModelIDs(capturedData)
         if ids.isEmpty {
-            throw UserFacingError(message: "Key 有效，但当前账号没有可用模型。请检查分组、订阅和模型渠道。")
+            throw L10n.shared.error("err.no.models")
         }
         if !trimmedModel.isEmpty, !ids.contains(trimmedModel) {
-            throw UserFacingError(message: "当前 Key 没有模型 \(trimmedModel) 的访问权限，请重新选择模型。")
+            throw L10n.shared.error("err.model.missing", trimmedModel)
         }
         return ids
     }

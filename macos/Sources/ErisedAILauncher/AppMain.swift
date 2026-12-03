@@ -54,8 +54,8 @@ struct ErisedAILauncherApp: App {
             RootView()
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
-        .defaultSize(width: 820, height: 780)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 820, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }

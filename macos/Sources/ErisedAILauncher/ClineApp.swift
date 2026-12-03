@@ -61,8 +61,15 @@ enum ClineApp {
         let code = URL(fileURLWithPath: "/Applications/Visual Studio Code.app")
         if FileManager.default.fileExists(atPath: code.path) {
             NSWorkspace.shared.open(code)
-            return
         }
-        NSWorkspace.shared.open(marketplace)
+    }
+
+    static func installOrUpdate(log: @escaping (String) -> Void) throws {
+        try DirectInstall.installVSIX(
+            publisher: "saoudrizwan",
+            extensionName: "claude-dev",
+            displayName: "Cline",
+            log: log
+        )
     }
 }

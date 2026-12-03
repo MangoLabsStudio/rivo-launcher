@@ -207,7 +207,7 @@ enum ConsoleMint {
         body: Data? = nil
     ) throws -> Data {
         guard let url = URL(string: ErisedConnection.siteOrigin + path) else {
-            throw UserFacingError(message: "中转站地址无效。")
+            throw L10n.shared.error("err.origin")
         }
         var request = URLRequest(url: url, timeoutInterval: 25)
         request.httpMethod = method

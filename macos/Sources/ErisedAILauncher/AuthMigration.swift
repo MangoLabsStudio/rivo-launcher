@@ -211,9 +211,23 @@ enum AuthMigration {
         }
         if request.installGemini {
             paths.append(GeminiCLI.settingsURL())
+            paths.append(GeminiCLI.envFileURL())
+            paths.append(GeminiCLI.wrapperURL())
+            paths.append(GeminiCLI.qwenSettingsURL())
         }
         if request.installCline {
             paths.append(contentsOf: ClineApp.settingsURLs())
+        }
+        if request.installOpenCode {
+            paths.append(OpenCodeApp.configURL())
+        }
+        if request.installT3 {
+            paths.append(T3CodeApp.settingsURL())
+            paths.append(T3CodeApp.rivoCodexHome().appendingPathComponent("config.toml"))
+            paths.append(T3CodeApp.rivoCodexHome().appendingPathComponent("auth.json"))
+        }
+        if request.installKilo {
+            paths.append(contentsOf: KiloCodeApp.settingsURLs())
         }
         if request.installClaudeDesktop {
             let library = ClaudeDesktopApp.libraryRoot()

@@ -16,8 +16,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Rivo")]
 [assembly: AssemblyProduct("Rivo Launcher")]
 [assembly: AssemblyCopyright("Copyright © 2026")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 
 namespace ErisedAILauncherSetup
 {
@@ -469,7 +469,7 @@ namespace ErisedAILauncherSetup
     internal static class SetupInstaller
     {
         private const string ProductName = "Rivo Launcher";
-        private const string ProductVersion = "1.0.1";
+        private const string ProductVersion = "1.0.2";
         private const string PayloadResource = "FastAgent.Setup.Payload.exe";
         private const string UninstallRegistryKey =
             @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RivoLauncher";

@@ -46,6 +46,7 @@ namespace FastAgent
                 RunTest("launcher credential isolation", delegate { TestLauncherCredentialIsolation(); }, results, ref failures);
                 RunTest("Claude settings merge", delegate { TestClaudeSettings(); }, results, ref failures);
                 RunTest("Codex config redaction", delegate { TestCodexConfig(); }, results, ref failures);
+                RunTest("community harness settings", delegate { TestCommunityHarnessSettings(); }, results, ref failures);
                 RunTest("Relay config validation", delegate { TestRelayConfig(); }, results, ref failures);
                 RunTest("Onboarding preflight", delegate { TestOnboardingPreflight(); }, results, ref failures);
                 RunTest("Codex CLI onboarding contract", delegate { TestCodexCliOnboardingContract(); }, results, ref failures);
@@ -305,6 +306,109 @@ namespace FastAgent
             }
         }
 
+        private static void TestCommunityHarnessSettings()
+        {
+            string previousT3Home = Environment.GetEnvironmentVariable("T3CODE_HOME");
+            Environment.SetEnvironmentVariable("T3CODE_HOME", null);
+            try
+            {
+                string openCodeHome = NewTempDirectory("opencode");
+                try
+                {
+                    OpenCodeApp.ApplyRelay(
+                        openCodeHome,
+                        "https://api.rivoapi.ai/v1",
+                        "gpt-6.1-sol",
+                        "claude-sonnet-5",
+                        TestKey);
+                    string openCode = File.ReadAllText(
+                        OpenCodeApp.ConfigPath(openCodeHome),
+                        Encoding.UTF8);
+                    Require(openCode.Contains("\"provider\""), "opencode v1 provider");
+                    Require(openCode.Contains("\"providers\""), "opencode v2 providers");
+                    Require(
+                        openCode.Contains("@ai-sdk/openai-compatible"),
+                        "opencode 1.x package");
+                    Require(
+                        openCode.Contains("@opencode/ai/providers/openai-compatible"),
+                        "opencode 2.x package");
+                    Require(
+                        openCode.Contains("https://api.rivoapi.ai/v1"),
+                        "opencode origin");
+                    Require(
+                        !File.Exists(T3CodeApp.SettingsPath(openCodeHome)),
+                        "opencode wrote t3 settings");
+                }
+                finally
+                {
+                    TryDelete(openCodeHome);
+                }
+
+                string t3Home = NewTempDirectory("t3");
+                try
+                {
+                    string helper = Path.Combine(t3Home, "read-token.ps1");
+                    File.WriteAllText(helper, "echo test\r\n", new UTF8Encoding(false));
+                    T3CodeApp.ApplyRelay(
+                        t3Home,
+                        "https://api.rivoapi.ai",
+                        "https://api.rivoapi.ai/v1",
+                        "gpt-6.1-sol",
+                        "claude-sonnet-5",
+                        TestKey,
+                        helper,
+                        false);
+                    string settings = File.ReadAllText(
+                        T3CodeApp.SettingsPath(t3Home),
+                        Encoding.UTF8);
+                    Require(settings.Contains("\"rivo-claude\""), "t3 claude instance");
+                    Require(settings.Contains("\"rivo-codex\""), "t3 codex instance");
+                    Require(settings.Contains("claudeAgent"), "t3 claude driver");
+                    Require(settings.Contains("ANTHROPIC_AUTH_TOKEN"), "t3 claude token");
+                    Require(settings.Contains(".codex-rivo"), "t3 isolated codex home");
+                    Require(
+                        !settings.Contains("\"rivo-opencode\""),
+                        "exclusive t3 wrote opencode instance");
+                    string rivoCodex = File.ReadAllText(
+                        Path.Combine(T3CodeApp.RivoCodexHome(t3Home), "config.toml"),
+                        Encoding.UTF8);
+                    Require(
+                        rivoCodex.Contains("base_url = \"https://api.rivoapi.ai/v1\""),
+                        "t3 isolated codex url");
+                    Require(
+                        !File.Exists(Path.Combine(t3Home, ".codex", "config.toml")),
+                        "exclusive t3 wrote default codex");
+                    Require(
+                        !File.Exists(OpenCodeApp.ConfigPath(t3Home)),
+                        "exclusive t3 wrote opencode config");
+
+                    T3CodeApp.ApplyRelay(
+                        t3Home,
+                        "https://api.rivoapi.ai",
+                        "https://api.rivoapi.ai/v1",
+                        "gpt-6.1-sol",
+                        "claude-sonnet-5",
+                        TestKey,
+                        helper,
+                        true);
+                    string withOpenCode = File.ReadAllText(
+                        T3CodeApp.SettingsPath(t3Home),
+                        Encoding.UTF8);
+                    Require(
+                        withOpenCode.Contains("\"rivo-opencode\""),
+                        "t3 opencode instance");
+                }
+                finally
+                {
+                    TryDelete(t3Home);
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("T3CODE_HOME", previousT3Home);
+            }
+        }
+
         private static void TestRelayConfig()
         {
             string error;
@@ -410,6 +514,34 @@ namespace FastAgent
                     "claude",
                     StringComparison.Ordinal),
                 "Claude-only migration must not require ChatGPT to be closed");
+
+            string[] openCodeProcessNames =
+                AuthMigrationService.RequiredProcessNames(new InstallRequest
+                {
+                    InstallChatGpt = false,
+                    InstallClaudeCode = false,
+                    InstallOpenCode = true
+                });
+            Require(
+                openCodeProcessNames.Length == 1 &&
+                String.Equals(
+                    openCodeProcessNames[0],
+                    "opencode",
+                    StringComparison.Ordinal),
+                "OpenCode-only migration must not require ChatGPT or Claude to be closed");
+
+            string[] t3ProcessNames =
+                AuthMigrationService.RequiredProcessNames(new InstallRequest
+                {
+                    InstallChatGpt = false,
+                    InstallClaudeCode = false,
+                    InstallT3 = true
+                });
+            Require(
+                t3ProcessNames.Length == 2 &&
+                String.Equals(t3ProcessNames[0], "T3 Code", StringComparison.Ordinal) &&
+                String.Equals(t3ProcessNames[1], "t3", StringComparison.Ordinal),
+                "T3-only migration must not require ChatGPT or Claude to be closed");
         }
 
         private static void TestCodexCliOnboardingContract()
@@ -471,6 +603,58 @@ namespace FastAgent
                     "Onboarding must not replace a working installed client");
                 Require(!prompt.Contains("Configure ChatGPT Codex mode"),
                     "Claude-only onboarding must not configure Codex");
+                Require(prompt.Contains("OpenCode is NOT selected"),
+                    "Claude-only onboarding must exclude OpenCode");
+                Require(prompt.Contains("T3 Code is NOT selected"),
+                    "Claude-only onboarding must exclude T3");
+
+                InstallRequest t3Request = new InstallRequest
+                {
+                    InstallChatGpt = false,
+                    InstallClaudeCode = false,
+                    InstallT3 = true,
+                    ConnectionKind = ConnectionKind.ErisedAI,
+                    RelayBaseUrl = ErisedRelayApi.DefaultOrigin,
+                    RelayModel = ErisedRelayApi.DefaultClientModel
+                };
+                string t3Prompt = CodexCliOnboardingAgent.BuildPrompt(
+                    t3Request,
+                    Path.Combine(directory, "backup"),
+                    Path.Combine(directory, "work"),
+                    helperPath);
+                Require(t3Prompt.Contains("T3 Code only"),
+                    "T3-only cleanup scope missing");
+                Require(t3Prompt.Contains("providerInstances"),
+                    "T3-only must configure providerInstances");
+                Require(t3Prompt.Contains(".codex-rivo"),
+                    "T3-only must use isolated Codex home");
+                Require(t3Prompt.Contains("Codex/ChatGPT is NOT selected"),
+                    "T3-only must not rewrite default Codex");
+                Require(t3Prompt.Contains("OpenCode is NOT selected"),
+                    "T3-only must not configure OpenCode unless selected");
+                Require(!t3Prompt.Contains("Configure ChatGPT Codex mode"),
+                    "T3-only onboarding must not configure default Codex");
+
+                InstallRequest openCodeRequest = new InstallRequest
+                {
+                    InstallChatGpt = false,
+                    InstallClaudeCode = false,
+                    InstallOpenCode = true,
+                    ConnectionKind = ConnectionKind.ErisedAI,
+                    RelayBaseUrl = ErisedRelayApi.DefaultOrigin,
+                    RelayModel = ErisedRelayApi.DefaultClientModel
+                };
+                string openCodePrompt = CodexCliOnboardingAgent.BuildPrompt(
+                    openCodeRequest,
+                    Path.Combine(directory, "backup"),
+                    Path.Combine(directory, "work"),
+                    helperPath);
+                Require(openCodePrompt.Contains("OpenCode only"),
+                    "OpenCode-only cleanup scope missing");
+                Require(openCodePrompt.Contains("provider (1.x) and providers (2.x)"),
+                    "OpenCode-only must write both config shapes");
+                Require(openCodePrompt.Contains("T3 Code is NOT selected"),
+                    "OpenCode-only must exclude T3");
 
                 string wingetEvent =
                     "{\"type\":\"item.started\",\"item\":{" +
@@ -567,17 +751,23 @@ namespace FastAgent
                     "config window is missing post-install guidance");
                 Require(
                     form.Controls.Find("OpenChatGptFromCompletion", true).Length == 1 &&
-                    form.Controls.Find("OpenClaudeFromCompletion", true).Length == 1,
+                    form.Controls.Find("OpenClaudeFromCompletion", true).Length == 1 &&
+                    form.Controls.Find("OpenOpenCodeFromCompletion", true).Length == 1 &&
+                    form.Controls.Find("OpenT3FromCompletion", true).Length == 1,
                     "completion guidance is missing client launch actions");
                 Require(
                     form.Controls.Find("ChatGptOption", true).Length == 1 &&
                     form.Controls.Find("ClaudeCodeOption", true).Length == 1 &&
+                    form.Controls.Find("OpenCodeOption", true).Length == 1 &&
+                    form.Controls.Find("T3Option", true).Length == 1 &&
                     form.Controls.Find("ConfigureButton", true).Length == 1,
                     "client selection controls are incomplete");
                 LauncherSelectionUiState claudeOnly =
                     SimpleLauncherForm.BuildSelectionUiState(
                         false,
                         true,
+                        false,
+                        false,
                         true,
                         false);
                 Require(
@@ -588,6 +778,8 @@ namespace FastAgent
                 LauncherSelectionUiState chatGptOnly =
                     SimpleLauncherForm.BuildSelectionUiState(
                         true,
+                        false,
+                        false,
                         false,
                         false,
                         true);
@@ -601,6 +793,8 @@ namespace FastAgent
                         false,
                         false,
                         false,
+                        false,
+                        false,
                         false);
                 Require(
                     !empty.ActionEnabled &&
@@ -610,6 +804,8 @@ namespace FastAgent
                     SimpleLauncherForm.BuildSelectionUiState(
                         true,
                         true,
+                        false,
+                        false,
                         true,
                         false);
                 Require(
@@ -617,6 +813,32 @@ namespace FastAgent
                     !runningSelected.ActionEnabled &&
                     runningSelected.StatusText.Contains("ChatGPT / Codex"),
                     "selected running client warning was not shown");
+                LauncherSelectionUiState t3Only =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        false,
+                        false,
+                        false,
+                        true,
+                        false,
+                        false);
+                Require(
+                    t3Only.ActionEnabled &&
+                    !t3Only.HasWarning &&
+                    t3Only.ActionText == "一键接入 T3 Code",
+                    "t3-only setup was not enabled");
+                LauncherSelectionUiState openCodeOnly =
+                    SimpleLauncherForm.BuildSelectionUiState(
+                        false,
+                        false,
+                        true,
+                        false,
+                        true,
+                        true);
+                Require(
+                    openCodeOnly.ActionEnabled &&
+                    !openCodeOnly.HasWarning &&
+                    openCodeOnly.ActionText == "一键接入 OpenCode",
+                    "unselected running clients incorrectly blocked OpenCode-only setup");
             }
         }
 

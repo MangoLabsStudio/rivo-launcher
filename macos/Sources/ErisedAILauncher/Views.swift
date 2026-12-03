@@ -14,7 +14,10 @@ enum ClientChoice: String, CaseIterable, Identifiable {
     case claude
     case cursor
     case gemini
+    case opencode
+    case t3
     case cline
+    case kilo
 
     var id: String { rawValue }
 
@@ -25,7 +28,10 @@ enum ClientChoice: String, CaseIterable, Identifiable {
         case .claude: return "Claude Code"
         case .cursor: return "Cursor"
         case .gemini: return "Gemini CLI"
+        case .opencode: return "OpenCode"
+        case .t3: return "T3 Code"
         case .cline: return "Cline"
+        case .kilo: return "Kilo Code"
         }
     }
 
@@ -35,12 +41,15 @@ enum ClientChoice: String, CaseIterable, Identifiable {
         case .claudeDesktop, .claude: return "claude-icon"
         case .cursor: return "cursor-icon"
         case .gemini: return "gemini-icon"
+        case .opencode: return "opencode-icon"
+        case .t3: return "t3-icon"
         case .cline: return "cline-icon"
+        case .kilo: return "kilo-icon"
         }
     }
 
-    var configureTitle: String { "一键配置 \(title)" }
-    var openTitle: String { "打开 \(title)" }
+    var configureTitle: String { L10n.shared.format("configure.connect.one", title) }
+    var openTitle: String { L10n.shared.format("configure.open", title) }
 }
 
 final class Session: ObservableObject {
@@ -62,16 +71,22 @@ final class Session: ObservableObject {
     @Published var installCursor = false
     @Published var installGemini = false
     @Published var installCline = false
+    @Published var installOpenCode = false
+    @Published var installT3 = false
+    @Published var installKilo = false
+    @Published var customClient = ""
     @Published var lastConfigured: ClientChoice?
     @Published var lastConfiguredBundle = false
+    @Published var lastConfiguredChoices: Set<ClientChoice> = []
+    @Published var lastConfiguredCustom = ""
     @Published var availableModels: [String] = []
     @Published var busy = false
-    @Published var status = "打开助手后先在系统浏览器登录 Rivo。登录后会自动创建密钥并接入官方应用。"
+    @Published var status = L10n.shared.t("status.open.login")
     @Published var errorMessage: String?
     @Published var progress = 0.0
     @Published var uninstallConfirmed = false
     @Published var configured = false
-    @Published var loginStatus = "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。"
+    @Published var loginStatus = L10n.shared.t("status.opening.login")
     @Published var installStartedAt: Date?
     @Published var installDetail = ""
     @Published var runningWarning: String?
@@ -87,30 +102,79 @@ final class Session: ObservableObject {
             && !installCursor
             && !installGemini
             && !installCline
+            && !installOpenCode
+            && !installT3
+            && !installKilo
+            && trimmedCustomClient.isEmpty
+    }
+
+    var trimmedCustomClient: String {
+        customClient.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasCustomClient: Bool {
+        !trimmedCustomClient.isEmpty
+    }
+
+    var selectedChoices: [ClientChoice] {
+        ClientChoice.allCases.filter(isSelected)
+    }
+
+    var selectedChoiceSet: Set<ClientChoice> {
+        Set(selectedChoices)
     }
 
     var selectedChoice: ClientChoice {
-        if officialBundleSelected { return .codex }
-        if installClaudeDesktop { return .claudeDesktop }
-        if installClaude { return .claude }
-        if installCursor { return .cursor }
-        if installGemini { return .gemini }
-        if installCline { return .cline }
-        return .codex
+        selectedChoices.first ?? .codex
+    }
+
+    var selectedTitles: [String] {
+        var titles = selectedChoices.map(\.title)
+        if hasCustomClient { titles.append(trimmedCustomClient) }
+        return titles
+    }
+
+    var selectedTitleSummary: String {
+        Self.joinTitles(selectedTitles)
+    }
+
+    static func joinTitles(_ titles: [String]) -> String {
+        L10n.shared.join(titles)
     }
 
     func isSelected(_ choice: ClientChoice) -> Bool {
-        if officialBundleSelected {
-            return choice == .codex || choice == .claudeDesktop
+        switch choice {
+        case .codex: return installChatGPT
+        case .claudeDesktop: return installClaudeDesktop
+        case .claude: return installClaude
+        case .cursor: return installCursor
+        case .gemini: return installGemini
+        case .cline: return installCline
+        case .opencode: return installOpenCode
+        case .t3: return installT3
+        case .kilo: return installKilo
         }
-        return selectedChoice == choice
+    }
+
+    func setSelected(_ choice: ClientChoice, _ value: Bool) {
+        switch choice {
+        case .codex: installChatGPT = value
+        case .claudeDesktop: installClaudeDesktop = value
+        case .claude: installClaude = value
+        case .cursor: installCursor = value
+        case .gemini: installGemini = value
+        case .cline: installCline = value
+        case .opencode: installOpenCode = value
+        case .t3: installT3 = value
+        case .kilo: installKilo = value
+        }
     }
 
     var selectedMatchesConfigured: Bool {
-        if lastConfiguredBundle {
-            return configured && officialBundleSelected
-        }
-        return configured && lastConfigured == selectedChoice && !officialBundleSelected
+        configured
+            && (!selectedChoiceSet.isEmpty || hasCustomClient)
+            && selectedChoiceSet == lastConfiguredChoices
+            && trimmedCustomClient == lastConfiguredCustom
     }
 
     func startMonitoring() {
@@ -166,7 +230,7 @@ final class Session: ObservableObject {
         if installClaudeCode && claudeCodeRunning { names.append("Claude Code") }
         if installCursor && cursorRunning { names.append("Cursor") }
         guard !names.isEmpty else { return nil }
-        return "检测到 \(names.joined(separator: " 和 ")) 正在运行。请完全退出后再点击一键配置。"
+        return L10n.shared.format("status.running", L10n.shared.join(names))
     }
 
     private func setRunningWarning(_ warning: String?) {
@@ -182,14 +246,29 @@ final class Session: ObservableObject {
     }
 
     private var normalSelectionStatus: String {
-        if selectedMatchesConfigured {
-            return officialBundleSelected
-                ? "官方应用已经配好。打开 ChatGPT 或 Claude 即可切换。"
-                : "\(selectedChoice.title) 已经配好。"
+        if selectedTitles.isEmpty {
+            return L10n.shared.t("status.selected.empty")
         }
-        return officialBundleSelected
-            ? "官方 ChatGPT 和 Claude 一次接入，不用配两次。"
-            : "一键配置 \(selectedChoice.title)。"
+        if selectedMatchesConfigured {
+            return L10n.shared.format("status.selected.ready", selectedTitleSummary)
+        }
+        return L10n.shared.format("status.selected.will", selectedTitleSummary)
+    }
+
+    func refreshCopy() {
+        if screen == .access {
+            if errorMessage == nil {
+                status = loginStatus.isEmpty ? L10n.shared.t("status.opening.login") : loginStatus
+            }
+        } else if !busy {
+            status = selectedMatchesConfigured
+                ? L10n.shared.format("status.already", selectedTitleSummary)
+                : normalSelectionStatus
+            refreshRunningWarning()
+        }
+        if screen == .configure, selectedMatchesConfigured, errorMessage == nil, runningWarning == nil {
+            status = L10n.shared.format("status.already", selectedTitleSummary)
+        }
     }
 
     func restoreSavedState() {
@@ -213,43 +292,51 @@ final class Session: ObservableObject {
             installCursor = profile.installCursor
             installGemini = profile.installGemini
             installCline = profile.installCline
+            installOpenCode = profile.installOpenCode
+            installT3 = profile.installT3
+            installKilo = profile.installKilo
+            customClient = profile.customClient
             let official = profile.installChatGPT
                 && profile.installClaudeDesktop
                 && !profile.installClaudeCode
                 && !profile.installCursor
                 && !profile.installGemini
                 && !profile.installCline
-            let exclusiveCount = [profile.installChatGPT, profile.installClaudeCode, profile.installClaudeDesktop, profile.installCursor, profile.installGemini, profile.installCline].filter({ $0 }).count
-            if official {
-                lastConfiguredBundle = true
-                lastConfigured = .codex
-                configured = true
-            } else if exclusiveCount == 1 {
-                lastConfiguredBundle = false
+                && !profile.installOpenCode
+                && !profile.installT3
+                && !profile.installKilo
+                && profile.customClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let exclusiveCount = [
+                profile.installChatGPT, profile.installClaudeCode, profile.installClaudeDesktop,
+                profile.installCursor, profile.installGemini, profile.installCline,
+                profile.installOpenCode, profile.installT3, profile.installKilo
+            ].filter({ $0 }).count
+            if exclusiveCount >= 1 || !profile.customClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                lastConfiguredChoices = selectedChoiceSet
                 lastConfigured = selectedChoice
+                lastConfiguredCustom = trimmedCustomClient
+                lastConfiguredBundle = official
                 configured = true
             } else {
-                selectClient(.codex)
+                resetToDefaultSelection()
                 lastConfigured = nil
                 lastConfiguredBundle = false
+                lastConfiguredChoices = []
+                lastConfiguredCustom = ""
                 configured = false
             }
         } else {
-            selectClient(.codex)
+            resetToDefaultSelection()
         }
         if !launcher.apiKey.isEmpty {
             let host = URL(string: origin)?.host?.lowercased() ?? ""
             if configured && selectedMatchesConfigured && host == "api.rivoapi.ai" {
                 screen = .configure
-                if officialBundleSelected {
-                    status = "官方 ChatGPT 和 Claude 已接入。打开任一应用即可切换。"
-                } else {
-                    status = "\(selectedChoice.title) 已接入，也可以改选其他客户端。"
-                }
+                status = L10n.shared.format("status.already", selectedTitleSummary)
                 progress = 1
             } else {
                 screen = .access
-                status = "打开助手后先在系统浏览器登录 Rivo。登录后会自动创建密钥并接入官方应用。"
+                status = L10n.shared.t("status.open.login")
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
@@ -261,7 +348,7 @@ final class Session: ObservableObject {
         loginGeneration += 1
         lastOpenedLoginGeneration = -1
         errorMessage = nil
-        loginStatus = "正在打开系统浏览器登录 Rivo。登录完成后会自动创建密钥并配置。"
+        loginStatus = L10n.shared.t("status.opening.login")
         status = loginStatus
         screen = .access
         openSystemLogin()
@@ -270,11 +357,11 @@ final class Session: ObservableObject {
     func openSystemLogin() {
         guard lastOpenedLoginGeneration != loginGeneration else { return }
         lastOpenedLoginGeneration = loginGeneration
-        loginStatus = "已打开系统浏览器。Google 和邮箱都在浏览器里完成。登录后会自动回到启动器。"
+        loginStatus = L10n.shared.t("status.browser.opened")
         status = loginStatus
         errorMessage = nil
         if !SiteLoginBrowser.open() {
-            loginStatus = "无法打开系统浏览器，请检查默认浏览器后重试。"
+            loginStatus = L10n.shared.t("status.browser.failed")
             errorMessage = loginStatus
             status = loginStatus
         }
@@ -282,8 +369,8 @@ final class Session: ObservableObject {
 
     func finishConsoleCookies(_ cookies: [HTTPCookie]) {
         let generation = loginGeneration
-        loginStatus = "已登录，正在创建密钥…"
-        status = "已登录，正在创建密钥…"
+        loginStatus = L10n.shared.t("status.logged.in")
+        status = L10n.shared.t("status.logged.in")
         busy = true
         errorMessage = nil
         DispatchQueue.global(qos: .userInitiated).async {
@@ -308,7 +395,7 @@ final class Session: ObservableObject {
 
     func finishMintedKey(_ secret: String) {
         key = secret
-        loginStatus = "密钥已就绪，正在接入官方应用…"
+        loginStatus = L10n.shared.t("status.key.ready")
         validateLauncher(thenConfigure: true)
     }
 
@@ -316,7 +403,7 @@ final class Session: ObservableObject {
         guard let parsed = LauncherAuthURL.parse(url) else {
             let scheme = url.scheme?.lowercased() ?? ""
             if scheme == ErisedConnection.launcherScheme || scheme == ErisedConnection.legacyLauncherScheme {
-                errorMessage = "站点回跳的 Key 不完整。"
+                errorMessage = L10n.shared.t("status.callback.bad")
             }
             return
         }
@@ -330,9 +417,10 @@ final class Session: ObservableObject {
     }
 
     func validateLauncher(thenConfigure: Bool = false) {
+        _ = thenConfigure
         busy = true
         errorMessage = nil
-        status = thenConfigure ? "正在验证 Key 并接入官方应用…" : "正在验证 Key 和可用模型…"
+        status = L10n.shared.t("status.checking.key")
         let originValue = origin
         let keyValue = key
         DispatchQueue.global(qos: .userInitiated).async {
@@ -355,13 +443,10 @@ final class Session: ObservableObject {
                     self.availableModels = ids
                     self.busy = false
                     self.screen = .configure
-                    self.selectClient(.codex)
-                    self.status = thenConfigure
-                        ? "这把 Key 可打 \(ids.count) 个模型。正在接入官方 ChatGPT 和 Claude…"
-                        : "这把 Key 可打 \(ids.count) 个模型。默认 GPT \(gpt)，Claude \(claude)。一键接入官方应用。"
-                    if thenConfigure {
-                        self.startOnboarding(force: true)
+                    if self.selectedChoices.isEmpty {
+                        self.resetToDefaultSelection()
                     }
+                    self.status = L10n.shared.format("status.key.models", ids.count, gpt, claude)
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -373,23 +458,25 @@ final class Session: ObservableObject {
         }
     }
 
+    func resetToDefaultSelection() {
+        installChatGPT = true
+        installClaude = false
+        installClaudeDesktop = true
+        installCursor = false
+        installGemini = false
+        installCline = false
+        installOpenCode = false
+        installT3 = false
+        installKilo = false
+        customClient = ""
+    }
+
     func selectClient(_ choice: ClientChoice) {
-        switch choice {
-        case .codex, .claudeDesktop:
-            installChatGPT = true
-            installClaude = false
-            installClaudeDesktop = true
-            installCursor = false
-            installGemini = false
-            installCline = false
-        case .claude, .cursor, .gemini, .cline:
-            installChatGPT = choice == .codex
-            installClaude = choice == .claude
-            installClaudeDesktop = choice == .claudeDesktop
-            installCursor = choice == .cursor
-            installGemini = choice == .gemini
-            installCline = choice == .cline
-        }
+        setSelected(choice, !isSelected(choice))
+        refreshSelectionStatus()
+    }
+
+    func refreshSelectionStatus() {
         errorMessage = nil
         if selectedMatchesConfigured {
             progress = 1
@@ -402,10 +489,8 @@ final class Session: ObservableObject {
 
     func startOnboarding(force: Bool = false) {
         guard force || onboardingArmed else { return }
-        let requestFlags = [installChatGPT, installClaude, installClaudeDesktop, installCursor, installGemini, installCline]
-        let selectedCount = requestFlags.filter({ $0 }).count
-        guard selectedCount == 1 || officialBundleSelected else {
-            errorMessage = "请选择一个客户端。"
+        guard !selectedChoices.isEmpty || hasCustomClient else {
+            errorMessage = L10n.shared.t("err.select.one")
             return
         }
         refreshRunningWarning()
@@ -418,15 +503,15 @@ final class Session: ObservableObject {
         errorMessage = nil
         progress = 0.02
         installStartedAt = Date()
-        installDetail = officialBundleSelected ? "正在接入官方 ChatGPT 和 Claude…" : "正在准备 Codex CLI 并执行完整接入"
-        status = officialBundleSelected ? "正在接入官方 ChatGPT 和 Claude…" : "正在准备 Codex CLI 并执行完整接入"
+        installDetail = L10n.shared.format("status.installing", selectedTitleSummary)
+        status = installDetail
         let request: InstallRequest
         do {
             let originValue = clientOrigin.isEmpty ? launcher.relayBaseUrl : clientOrigin
             let keyValue = clientKey.isEmpty ? launcher.apiKey : clientKey
             let classified = try ErisedRelayAPI.classify(originValue)
             guard ErisedRelayAPI.isPlausibleRelayKey(keyValue) else {
-                throw UserFacingError(message: "API Key 不完整，请重新复制后再试。")
+                throw L10n.shared.error("err.incomplete")
             }
             let gpt = availableModels.isEmpty
                 ? (clientModel.isEmpty ? launcher.relayModel : clientModel)
@@ -445,6 +530,10 @@ final class Session: ObservableObject {
                 installCursor: installCursor,
                 installGemini: installGemini,
                 installCline: installCline,
+                installOpenCode: installOpenCode,
+                installT3: installT3,
+                installKilo: installKilo,
+                customClient: trimmedCustomClient,
                 useCustomRelay: classified.2,
                 relayBaseUrl: classified.1,
                 relayModel: gpt,
@@ -476,13 +565,17 @@ final class Session: ObservableObject {
                     self.progress = 1
                     self.lastConfigured = self.selectedChoice
                     self.lastConfiguredBundle = self.officialBundleSelected
+                    self.lastConfiguredChoices = self.selectedChoiceSet
+                    self.lastConfiguredCustom = self.trimmedCustomClient
                     self.configured = true
                     if tools.warnings.isEmpty {
-                        self.status = self.officialBundleSelected
-                            ? "接入完成，桌面入口已创建。打开 ChatGPT 或 Claude 即可使用。"
-                            : "接入完成，桌面入口已创建。\(tools.connectionLabel ?? "") 现在可以打开客户端。"
+                        self.status = L10n.shared.format("status.done", self.selectedTitleSummary)
                     } else {
-                        self.status = "接入完成，桌面入口已创建。\(tools.connectionLabel ?? "")（\(tools.warnings[0])）"
+                        self.status = L10n.shared.format(
+                            "status.done.warn",
+                            tools.connectionLabel ?? "",
+                            tools.warnings[0]
+                        )
                     }
                     self.errorMessage = nil
                 }
@@ -500,16 +593,44 @@ final class Session: ObservableObject {
         configured = false
         lastConfiguredBundle = false
         progress = 0
-        let count = [installChatGPT, installClaude, installClaudeDesktop, installCursor, installGemini, installCline]
-            .filter({ $0 }).count
-        if count != 1 && !officialBundleSelected {
-            selectClient(.codex)
+        if selectedChoices.isEmpty && !hasCustomClient {
+            resetToDefaultSelection()
         }
-        status = officialBundleSelected
-            ? "官方 ChatGPT 和 Claude 一次接入，不用配两次。"
-            : "一键配置 \(selectedChoice.title)。"
+        status = normalSelectionStatus
         errorMessage = nil
         refreshRunningWarning()
+    }
+
+    func open(_ choice: ClientChoice) {
+        if ClientRuntime.isInstalled(choice) {
+            ClientRuntime.launch(choice)
+            return
+        }
+        guard !busy else { return }
+        busy = true
+        errorMessage = nil
+        status = L10n.shared.format("status.installing", choice.title)
+        installDetail = status
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try ClientRuntime.install(choice) { line in
+                    DispatchQueue.main.async {
+                        self.installDetail = line
+                        self.status = line
+                    }
+                }
+                DispatchQueue.main.async {
+                    self.busy = false
+                    ClientRuntime.launch(choice)
+                    self.status = L10n.shared.format("status.done", choice.title)
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.busy = false
+                    self.errorMessage = error.localizedDescription
+                }
+            }
+        }
     }
 
     func openCodex() {
@@ -521,21 +642,14 @@ final class Session: ObservableObject {
     }
 
     func openSelectedClient() {
-        switch selectedChoice {
-        case .codex: openCodex()
-        case .claudeDesktop: ClaudeDesktopApp.open()
-        case .claude: openClaude()
-        case .cursor: CursorApp.open()
-        case .gemini: GeminiCLI.open()
-        case .cline: ClineApp.open()
-        }
+        open(selectedChoice)
     }
 
     func uninstall() {
         busy = true
         do {
             try UninstallService.perform()
-            status = "启动器已删除。ChatGPT 和 Claude Code 仍保留。"
+            status = L10n.shared.t("status.uninstalled")
             NSApp.terminate(nil)
         } catch {
             busy = false
@@ -546,6 +660,7 @@ final class Session: ObservableObject {
 
 struct RootView: View {
     @StateObject private var session = Session()
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         ZStack {
@@ -561,7 +676,11 @@ struct RootView: View {
                 UninstallView(session: session)
             }
         }
-        .frame(width: 820, height: 780)
+        .frame(minWidth: 820, idealWidth: 820, minHeight: 780, idealHeight: 860)
+        .environmentObject(l10n)
+        .onChange(of: l10n.language) { _, _ in
+            session.refreshCopy()
+        }
         .onAppear {
             session.startMonitoring()
             session.restoreSavedState()
@@ -583,20 +702,21 @@ struct RootView: View {
 
 struct AccessView: View {
     @ObservedObject var session: Session
+    @ObservedObject private var l10n = L10n.shared
     @State private var showingPaste = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header(
-                eyebrow: "RIVO · 第一步",
-                title: "登录 Rivo",
-                subtitle: "打开助手后先在系统浏览器登录 rivoapi.ai。Google 和邮箱都在浏览器里完成。登录后会自动回到启动器并接入官方 ChatGPT 和 Claude。"
+                eyebrow: l10n.t("access.eyebrow"),
+                title: l10n.t("access.title"),
+                subtitle: l10n.t("access.subtitle")
             )
             FieldCard {
-                Text("正在系统浏览器里打开登录页")
+                Text(l10n.t("access.browser.title"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text("用你平时的浏览器登录。登录完成后浏览器会把钥匙交回启动器。")
+                Text(l10n.t("access.browser.body"))
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                 HStack(alignment: .top, spacing: 10) {
@@ -618,26 +738,26 @@ struct AccessView: View {
             }
             if showingPaste {
                 FieldCard {
-                    LabeledField(title: "中转站 URL", text: $session.origin, placeholder: ErisedRelayAPI.defaultOrigin)
-                    LabeledField(title: "Key", text: $session.key, placeholder: "已有 Key 可以粘贴，登录后不用填", secret: true)
-                    Text("已有 Key 可以粘贴。登录 Rivo 后不用填，会自动创建并接入官方应用。")
+                    LabeledField(title: l10n.t("access.relay"), text: $session.origin, placeholder: ErisedRelayAPI.defaultOrigin)
+                    LabeledField(title: l10n.t("access.key"), text: $session.key, placeholder: l10n.t("access.key.placeholder"), secret: true)
+                    Text(l10n.t("access.paste.hint"))
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.muted)
                 }
             }
             HStack {
-                OutlineButton(title: "一键删除启动器", destructive: true) {
+                OutlineButton(title: l10n.t("access.delete"), destructive: true) {
                     session.screen = .uninstall
                 }
-                OutlineButton(title: "常见问题") { session.screen = .faq }
-                OutlineButton(title: showingPaste ? "收起手动粘贴" : "已有 Key，手动粘贴") {
+                OutlineButton(title: l10n.t("access.faq")) { session.screen = .faq }
+                OutlineButton(title: showingPaste ? l10n.t("access.paste.hide") : l10n.t("access.paste")) {
                     showingPaste.toggle()
                 }
-                OutlineButton(title: "重新打开系统浏览器", action: session.beginSiteLogin)
+                OutlineButton(title: l10n.t("access.reopen"), action: session.beginSiteLogin)
                 Spacer()
                 if showingPaste {
                     AccentButton(
-                        title: session.busy ? "正在验证 Key…" : "下一步：接入官方应用  →",
+                        title: session.busy ? l10n.t("access.verifying") : l10n.t("access.next"),
                         enabled: !session.busy,
                         action: { session.validateLauncher() }
                     )
@@ -654,75 +774,94 @@ struct AccessView: View {
 
 struct ConfigureView: View {
     @ObservedObject var session: Session
+    @ObservedObject private var l10n = L10n.shared
 
     private var configureSubtitle: String {
         if session.selectedMatchesConfigured {
-            if session.officialBundleSelected {
-                return "官方应用已经配好。打开 ChatGPT 或 Claude 即可切换。"
-            }
-            return "当前客户端已经配好。要换另一个，点另一张卡片再一键配置。"
+            return l10n.format("configure.sub.done", session.selectedTitleSummary)
         }
-        return "ChatGPT 和 Claude Desktop 是一套官方应用，一次接入。Claude Code、Cursor、Gemini CLI、Cline 仍可单独选。"
+        return l10n.t("configure.sub")
     }
 
     private var configureButtonTitle: String {
         if session.busy {
-            return "正在接入…"
+            return l10n.t("configure.busy")
         }
         if session.runningWarning != nil {
-            return "请先退出正在运行的应用"
+            return l10n.t("configure.quit.first")
         }
-        if session.officialBundleSelected {
-            return "一键接入 ChatGPT 和 Claude"
+        if session.selectedTitles.isEmpty {
+            return l10n.t("configure.pick")
         }
-        return session.selectedChoice.configureTitle
+        if session.selectedTitles.count == 1 {
+            return session.selectedChoice.configureTitle
+        }
+        return l10n.format("configure.connect", session.selectedTitleSummary)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header(
                 eyebrow: session.selectedMatchesConfigured
-                    ? "RIVO LAUNCHER · 已完成"
-                    : "RIVO LAUNCHER · 第二步",
-                title: session.selectedMatchesConfigured ? "安装完成" : "选择客户端",
+                    ? l10n.t("configure.eyebrow.done")
+                    : l10n.t("configure.eyebrow"),
+                title: session.selectedMatchesConfigured ? l10n.t("configure.title.done") : l10n.t("configure.title"),
                 subtitle: configureSubtitle
             )
             if !session.busy && !session.selectedMatchesConfigured {
                 InstallGuideCard()
             }
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: 12),
-                    GridItem(.flexible(), spacing: 12),
-                    GridItem(.flexible(), spacing: 12)
-                ],
-                spacing: 12
-            ) {
-                ForEach(ClientChoice.allCases) { choice in
-                    ToolChoice(
-                        title: choice.title,
-                        asset: choice.asset,
-                        selected: session.isSelected(choice),
-                        action: { session.selectClient(choice) }
-                    )
+            ScrollView {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 12),
+                        GridItem(.flexible(), spacing: 12),
+                        GridItem(.flexible(), spacing: 12)
+                    ],
+                    spacing: 12
+                ) {
+                    ForEach(ClientChoice.allCases) { choice in
+                        ToolChoice(
+                            title: choice.title,
+                            asset: choice.asset,
+                            selected: session.isSelected(choice),
+                            action: { session.selectClient(choice) }
+                        )
+                    }
                 }
+                LabeledField(
+                    title: l10n.t("configure.custom"),
+                    text: $session.customClient,
+                    placeholder: l10n.t("configure.custom.placeholder")
+                )
+                .padding(.top, 4)
+                Text(l10n.t("configure.custom.hint"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Palette.muted)
+            }
+            .frame(maxHeight: 340)
+            .onChange(of: session.customClient) { _, _ in
+                session.refreshSelectionStatus()
             }
             if session.selectedMatchesConfigured {
                 CompletionGuideCard(session: session)
-                if session.officialBundleSelected {
-                    HStack(spacing: 12) {
-                        LaunchCard(title: "ChatGPT", asset: "chatgpt-icon", action: session.openCodex)
-                        LaunchCard(title: "Claude", asset: "claude-icon", action: { ClaudeDesktopApp.open() })
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 12),
+                        GridItem(.flexible(), spacing: 12)
+                    ],
+                    spacing: 12
+                ) {
+                    ForEach(session.selectedChoices) { choice in
+                        LaunchCard(
+                            title: choice.title,
+                            asset: choice.asset,
+                            action: { session.open(choice) }
+                        )
                     }
-                } else {
-                    LaunchCard(
-                        title: session.selectedChoice.title,
-                        asset: session.selectedChoice.asset,
-                        action: session.openSelectedClient
-                    )
                 }
             } else {
-                Text("使用刚才验证过的 Key。模型从目录自动选，GPT 和 Claude 各写一个默认值，应用里可以再换。")
+                Text(l10n.t("configure.key.hint"))
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
@@ -748,14 +887,14 @@ struct ConfigureView: View {
             }
             Spacer()
             HStack {
-                OutlineButton(title: "一键删除启动器", destructive: true) {
+                OutlineButton(title: l10n.t("access.delete"), destructive: true) {
                     session.screen = .uninstall
                 }
-                OutlineButton(title: "常见问题") { session.screen = .faq }
-                OutlineButton(title: "换账号登录 Rivo", action: session.beginSiteLogin)
+                OutlineButton(title: l10n.t("access.faq")) { session.screen = .faq }
+                OutlineButton(title: l10n.t("configure.switch.account"), action: session.beginSiteLogin)
                 Spacer()
                 if session.selectedMatchesConfigured {
-                    OutlineButton(title: "重新配置") {
+                    OutlineButton(title: l10n.t("configure.again")) {
                         session.reopenForConfigure()
                     }
                     AccentButton(
@@ -766,7 +905,7 @@ struct ConfigureView: View {
                 } else {
                     AccentButton(
                         title: configureButtonTitle,
-                        enabled: !session.busy && session.runningWarning == nil,
+                        enabled: !session.busy && session.runningWarning == nil && !session.selectedTitles.isEmpty,
                         action: { session.startOnboarding() }
                     )
                     .frame(width: 280)
@@ -779,12 +918,13 @@ struct ConfigureView: View {
 
 struct CompletionGuideCard: View {
     @ObservedObject var session: Session
+    @ObservedObject private var l10n = L10n.shared
 
     private var shortcutNames: String {
-        if session.officialBundleSelected {
-            return "ChatGPT、Claude 和 Rivo Launcher"
+        if session.selectedTitles.isEmpty {
+            return "Rivo Launcher"
         }
-        return "\(session.selectedChoice.title) 和 Rivo Launcher"
+        return l10n.join(session.selectedTitles + ["Rivo Launcher"])
     }
 
     var body: some View {
@@ -794,14 +934,14 @@ struct CompletionGuideCard: View {
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(Palette.success)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("桌面入口已经创建")
+                    Text(l10n.t("complete.title"))
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Palette.ink)
-                    Text("双击桌面上的 \(shortcutNames) 即可打开。Rivo API 地址、Key 和模型已经自动配置好，无需再次填写。")
+                    Text(l10n.format("complete.body", shortcutNames))
                         .font(.system(size: 12))
                         .foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("如果桌面暂时没有显示，请刷新桌面或稍等几秒。")
+                    Text(l10n.t("complete.refresh"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Palette.accent)
                 }
@@ -811,22 +951,26 @@ struct CompletionGuideCard: View {
 }
 
 struct InstallGuideCard: View {
-    private let rows: [(String, String)] = [
-        ("wifi", "保持网络连接。首次安装可能需要下载数百 MB，通常需要 3–10 分钟。"),
-        ("lock.shield", "会先备份并清理旧鉴权；对话、项目、工作区、MCP 和普通设置都会保留。"),
-        ("shippingbox", "自动安装：ChatGPT、Claude Desktop、Claude Code。"),
-        ("slider.horizontal.3", "Cursor、Gemini CLI、Cline 只写入已有客户端的配置，不会安装应用或扩展。")
-    ]
+    @ObservedObject private var l10n = L10n.shared
+
+    private var rows: [(String, String)] {
+        [
+            ("wifi", l10n.t("guide.wifi")),
+            ("lock.shield", l10n.t("guide.lock")),
+            ("shippingbox", l10n.t("guide.install")),
+            ("slider.horizontal.3", l10n.t("guide.config"))
+        ]
+    }
 
     var body: some View {
         FieldCard {
             VStack(alignment: .leading, spacing: 9) {
                 HStack {
-                    Text("安装前请确认")
+                    Text(l10n.t("guide.title"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Palette.ink)
                     Spacer()
-                    Text("通常 3–10 分钟")
+                    Text(l10n.t("guide.time"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Palette.accent)
                 }
@@ -841,7 +985,7 @@ struct InstallGuideCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                Text("安装期间请勿关闭窗口或重复点击“一键接入”。")
+                Text(l10n.t("guide.stay"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Palette.ink)
             }
@@ -851,14 +995,17 @@ struct InstallGuideCard: View {
 
 struct InstallActivityCard: View {
     @ObservedObject var session: Session
+    @ObservedObject private var l10n = L10n.shared
 
-    private let stages = [
-        "验证登录与模型",
-        "准备安装组件",
-        "安装或更新客户端",
-        "清理并写入配置",
-        "创建桌面入口"
-    ]
+    private var stages: [String] {
+        [
+            l10n.t("activity.s0"),
+            l10n.t("activity.s1"),
+            l10n.t("activity.s2"),
+            l10n.t("activity.s3"),
+            l10n.t("activity.s4")
+        ]
+    }
 
     private var normalizedProgress: Double {
         min(max(session.progress, 0), 1)
@@ -881,7 +1028,7 @@ struct InstallActivityCard: View {
                     .controlSize(.regular)
                     .frame(width: 24, height: 24)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Codex CLI 正在自动完成")
+                    Text(l10n.t("activity.title"))
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Palette.ink)
                     Text(session.installDetail.isEmpty ? session.status : session.installDetail)
@@ -891,7 +1038,7 @@ struct InstallActivityCard: View {
                 }
                 Spacer(minLength: 8)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text("已等待 \(elapsedText(since: session.installStartedAt, now: context.date))")
+                    Text(l10n.format("activity.waited", elapsedText(since: session.installStartedAt, now: context.date)))
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Palette.muted)
                 }
@@ -969,33 +1116,18 @@ struct InstallActivityCard: View {
 
 struct FAQView: View {
     @ObservedObject var session: Session
-
-    private let items: [(String, String)] = [
-        ("为什么需要 Rivo API Key？", "Codex CLI 深度清理、ChatGPT 桌面版中的 Codex 模式、Claude Desktop 以及 Claude Code 都通过 Rivo 中转站调用模型。请先在系统浏览器登录 rivoapi.ai 确认账户可用；启动器会自动创建 API Key。"),
-        ("Rivo Launcher 本身可以聊天吗？", "不提供聊天界面。实际任务在官方 ChatGPT.app、官方 Claude.app、Claude Code 或其他已选客户端中使用。"),
-        ("安装时为什么没有调用模型？", "下载工具和写入配置本身不会调用模型。只有 Codex CLI 深度清理、ChatGPT 的 Codex 模式、Claude Desktop 或 Claude Code 真正提交任务时才会计费。"),
-        ("Key 无效或余额不足怎么办？", "先在 rivoapi.ai 确认 Key 复制完整，并检查账户余额或套餐。启动器只验证 Key 和模型访问权限。"),
-        ("ChatGPT 的普通聊天也会使用 Rivo 吗？", "不会。启动器只配置官方 ChatGPT.app 里的 Codex 模式。普通聊天仍由 OpenAI 账号控制。"),
-        ("官方 ChatGPT 和 Claude 桌面应用能直接用吗？", "可以。ChatGPT 和 Claude Desktop 是一套官方应用，点任一卡片都会一次写入两边。打开 ChatGPT 或打开 Claude 就是切换。Claude.app 需要先退出再配置；首次使用可在 Help → Troubleshooting 打开 Developer Mode。"),
-        ("为什么不用填模型？", "验证 Key 时读取 /v1/models。目录里有的模型这把 Key 都能打。启动器只给 GPT 和 Claude 各写一个默认值，应用里可以再换。"),
-        ("怎样拿到 Key？", "打开助手后会跳到系统浏览器登录 rivoapi.ai。Google 和邮箱都在浏览器里完成。登录后浏览器把钥匙交回启动器，自动创建（或复用）名为 Rivo Launcher 的密钥，并接入官方 ChatGPT 和 Claude。已有 Key 仍可手动粘贴。"),
-        ("怎样彻底卸载启动器？会改 ChatGPT 配置吗？", "点击“一键删除启动器”。会清除启动器、钥匙串里的启动器 Key、设置、缓存、日志和启动器桌面入口；ChatGPT、Claude Desktop、Claude Code 及其配置都会保留。"),
-        ("还可以配置哪些客户端？", "官方 ChatGPT 和 Claude Desktop 一次接入。Claude Code、Cursor、Gemini CLI、Cline 仍可单独选，用同一把 Key。"),
-        ("没有 VPN 能用吗？", "全程不需要 VPN。打开助手后先在系统浏览器登录 rivoapi.ai。从零安装 ChatGPT 桌面版、Claude Code 和 Codex CLI 走镜像；之后调用模型走 api.rivoapi.ai。官方 GitHub / OpenAI / Claude 下载只作为备用源。Claude Desktop、Cursor、Gemini CLI 和 Cline 写入本机配置；若本机还没有对应软件，安装后再打开即可。"),
-        ("为什么不需要学习 Tailscale 或 cc-switch？", "这些是配置和网络层的工具。启动器把下载、认证和配置放在后台完成。"),
-        ("Mac 版和 Windows 版有什么差别？", "流程相同。Mac 用钥匙串保存 Key，ChatGPT / Claude Code / Codex CLI 优先从 api.erisedai.com 镜像安装，并额外支持 Claude Desktop、Cursor、Gemini CLI 和 Cline。旧登录清理覆盖 Keychain 和 shell profile，不涉及注册表或 WSL。")
-    ]
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header(
-                eyebrow: "RIVO LAUNCHER · 新手帮助",
-                title: "常见问题与解决方法",
-                subtitle: "先看这里。大多数安装和使用问题都有直接处理步骤。"
+                eyebrow: l10n.t("faq.eyebrow"),
+                title: l10n.t("faq.title"),
+                subtitle: l10n.t("faq.sub")
             )
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(items, id: \.0) { item in
+                    ForEach(l10n.faqItems, id: \.0) { item in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(item.0)
                                 .font(.system(size: 14, weight: .semibold))
@@ -1012,11 +1144,11 @@ struct FAQView: View {
                 }
             }
             HStack {
-                OutlineButton(title: "打开日志文件夹") {
+                OutlineButton(title: l10n.t("faq.logs")) {
                     NSWorkspace.shared.open(AppPaths.logsDirectory)
                 }
                 Spacer()
-                AccentButton(title: "返回 Rivo Launcher") {
+                AccentButton(title: l10n.t("faq.back")) {
                     session.screen = session.launcher.apiKey.isEmpty ? .access : .configure
                 }
                 .frame(width: 260)
@@ -1028,37 +1160,38 @@ struct FAQView: View {
 
 struct UninstallView: View {
     @ObservedObject var session: Session
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             header(
-                eyebrow: "卸载",
-                title: "删除启动器",
-                subtitle: "这只会删除 Rivo Launcher 自己。ChatGPT、Claude Code 和它们的配置都会留下。"
+                eyebrow: l10n.t("uninstall.eyebrow"),
+                title: l10n.t("uninstall.title"),
+                subtitle: l10n.t("uninstall.sub")
             )
             FieldCard {
-                Text("将清除")
+                Text(l10n.t("uninstall.will"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text("启动器程序、钥匙串中的启动器/客户端 Key、本地设置、缓存、日志，以及桌面上的启动器入口。")
+                Text(l10n.t("uninstall.will.body"))
                     .foregroundStyle(Palette.muted)
-                Text("不会清除")
+                Text(l10n.t("uninstall.wont"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                Text(verbatim: "ChatGPT.app、Claude Code、~/.codex、~/.claude，以及这两个客户端的桌面入口。")
+                Text(l10n.t("uninstall.wont.body"))
                     .foregroundStyle(Palette.muted)
-                Toggle("我确认删除启动器", isOn: $session.uninstallConfirmed)
+                Toggle(l10n.t("uninstall.confirm"), isOn: $session.uninstallConfirmed)
                     .toggleStyle(.checkbox)
                     .foregroundStyle(Palette.ink)
             }
             Spacer()
             HStack {
-                OutlineButton(title: "返回") {
+                OutlineButton(title: l10n.t("uninstall.back")) {
                     session.screen = session.launcher.apiKey.isEmpty ? .access : .configure
                 }
                 Spacer()
                 AccentButton(
-                    title: "彻底卸载启动器",
+                    title: l10n.t("uninstall.go"),
                     enabled: session.uninstallConfirmed && !session.busy,
                     action: session.uninstall
                 )
@@ -1073,6 +1206,7 @@ struct LaunchCard: View {
     let title: String
     let asset: String
     let action: () -> Void
+    @ObservedObject private var l10n = L10n.shared
 
     var body: some View {
         Button(action: action) {
@@ -1087,7 +1221,7 @@ struct LaunchCard: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                 Spacer()
-                Text("启动")
+                Text(l10n.t("complete.launch"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.accent)
             }
@@ -1100,7 +1234,7 @@ struct LaunchCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("打开 \(title)")
+        .accessibilityLabel(L10n.shared.format("configure.open", title))
     }
 }
 
@@ -1156,6 +1290,7 @@ private func header(eyebrow: String, title: String, subtitle: String) -> some Vi
                 .foregroundStyle(Palette.muted)
         }
         Spacer()
+        LanguageSwitcher()
     }
 }
 
