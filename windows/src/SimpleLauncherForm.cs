@@ -123,7 +123,7 @@ namespace FastAgent
             Controls.Add(title);
 
             Label subtitle = AppTheme.Label(
-                "使用刚才登录后自动创建的 Key。默认一次接入 ChatGPT 和 Claude Code，也可另选 OpenCode 或 T3 Code。",
+                "使用刚才登录后自动创建的 Key。默认一次接入 Codex 和 Claude Code，也可另选 WorkBuddy。",
                 11.4f,
                 FontStyle.Regular,
                 AppTheme.Muted);
@@ -145,7 +145,7 @@ namespace FastAgent
             card.Controls.Add(toolsLabel);
 
             Label toolsHint = AppTheme.Label(
-                "登录后默认一次接入官方 ChatGPT 和 Claude Code。OpenCode 和 T3 Code 可另选。",
+                "登录后默认一次接入 Codex 和 Claude Code。WorkBuddy 可另选，需先自行安装。",
                 10.6f,
                 FontStyle.Regular,
                 AppTheme.Muted);
@@ -195,7 +195,7 @@ namespace FastAgent
             Label guide = AppTheme.Label(
                 "1. 请保持联网。首次安装通常需要 3–10 分钟，不要关闭窗口或重复点击。\n" +
                 "2. 会自动备份并清理旧登录，不会删除对话、项目或工作区。\n" +
-                "3. 完成后桌面会为选中的客户端创建快捷方式。T3 Code 会驱动已配置的 Claude / Codex / OpenCode。",
+                "3. 完成后桌面会为选中的客户端创建快捷方式。WorkBuddy 只写入模型配置，不创建快捷方式。",
                 10.8f,
                 FontStyle.Regular,
                 AppTheme.Muted);
