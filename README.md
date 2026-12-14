@@ -6,14 +6,13 @@
 
 | 客户端 | Windows | macOS |
 | --- | --- | --- |
-| ChatGPT / Codex | 自动安装、更新和配置 | 自动安装、更新和配置 |
-| Claude Desktop | 不支持 | 从 Anthropic 官方 Universal ZIP 自动安装和配置 |
+| Codex（ChatGPT 桌面版 + Codex CLI） | 自动安装、更新和配置 | 自动安装、更新和配置 |
 | Claude Code | 自动安装、更新和配置 | 自动安装、更新和配置 |
-| Cursor | 不支持 | 仅自动配置已有客户端 |
-| Gemini CLI | 不支持 | 仅自动配置已有客户端 |
-| Cline | 不支持 | 仅自动写入 VS Code / Cursor 配置 |
-| OpenCode | 自动安装 CLI 并写入配置 | 自动安装 CLI 并写入配置 |
-| T3 Code | 自动安装并写入 Rivo Claude / Codex 实例 | 自动安装并写入 Rivo Claude / Codex 实例 |
+| WorkBuddy | 写入自定义模型配置 | 写入自定义模型配置 |
+
+启动器只提供这三个接入场景。WorkBuddy 没有可用的静默安装包，需要用户先从 [workbuddy.ai](https://www.workbuddy.ai/) 安装；启动器负责把中转站写进 `~/.workbuddy/models.json`（`vendor` 为 `OpenAI`，`url` 为完整的 `/v1/chat/completions` 地址）。
+
+Claude Desktop、Cursor、Gemini CLI、Cline、Kilo Code、OpenCode、T3 Code 的适配代码仍在仓库里，但已经不在界面上提供，也不会再写入配置。
 
 源码：https://github.com/MangoLabsStudio/rivo-launcher
 

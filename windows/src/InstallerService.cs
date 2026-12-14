@@ -188,6 +188,20 @@ namespace FastAgent
             {
                 ReportStep("t3", StepState.Skipped, "未选择 T3 Code", 68);
             }
+            if (request.InstallWorkBuddy)
+            {
+                ReportStep(
+                    "workbuddy",
+                    WorkBuddyApp.IsInstalled() ? StepState.Completed : StepState.Skipped,
+                    WorkBuddyApp.IsInstalled()
+                        ? "已检测到 WorkBuddy"
+                        : "请先从 workbuddy.ai 安装 WorkBuddy，然后重新接入",
+                    70);
+            }
+            else
+            {
+                ReportStep("workbuddy", StepState.Skipped, "未选择 WorkBuddy", 70);
+            }
             RefreshInstalledTools(tools);
         }
 
@@ -1514,6 +1528,32 @@ namespace FastAgent
                             ? ErisedRelayApi.DefaultClaudeModel
                             : request.ClaudeModel) + "。");
                 }
+            }
+
+            if (request.InstallWorkBuddy)
+            {
+                string openAiBase;
+                string claudeBase;
+                string gptModel;
+                string claudeModel;
+                GetClientConnection(
+                    request,
+                    out openAiBase,
+                    out claudeBase,
+                    out gptModel,
+                    out claudeModel);
+                WorkBuddyApp.ApplyRelay(
+                    homeDirectory,
+                    openAiBase,
+                    gptModel,
+                    claudeModel,
+                    apiKey);
+                if (!WorkBuddyApp.IsInstalled())
+                {
+                    tools.Warnings.Add(
+                        "尚未安装 WorkBuddy，模型配置已写入。安装 WorkBuddy 后即可使用。");
+                }
+                Log("WorkBuddy 已写入自定义模型配置。");
             }
 
             if (request.InstallOpenCode)

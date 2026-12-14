@@ -126,11 +126,12 @@ final class L10n: ObservableObject {
         "guide.time": "Usually 3–10 minutes",
         "guide.wifi": "Stay online. The first install may download hundreds of MB and usually takes 3–10 minutes.",
         "guide.lock": "Old auth is backed up and cleaned. Chats, projects, workspaces, MCP, and normal settings stay.",
-        "guide.install": "Checked items that are missing are downloaded: ChatGPT, Claude Desktop, Claude Code, Cursor, Gemini CLI, OpenCode, T3 Code, Cline, Kilo Code.",
+        "guide.install": "Missing items are installed for you: Codex (ChatGPT desktop), Claude Code. WorkBuddy is configured but has to be installed from workbuddy.ai first.",
         "guide.config": "If a selected client is missing, the launcher downloads it, then writes config. A custom name is handed to Codex CLI.",
         "configure.custom": "Other client",
         "configure.custom.placeholder": "e.g. Crush, Aider, Goose",
         "configure.custom.hint": "Optional. Codex CLI writes OpenAI-compatible config for this name. Known cards above are configured directly.",
+        "configure.clients.hint": "Pick one or more. The launcher writes your Rivo key into each client.",
         "step.custom.running": "Configuring %@ with Codex CLI",
         "step.custom.done": "%@ config written by Codex CLI",
         "warn.custom.codex": "No Codex CLI on this Mac, so %@ was not configured. Connect ChatGPT first or install Codex CLI, then configure again.",
@@ -173,6 +174,8 @@ final class L10n: ObservableObject {
         "step.install.claude": "Installing Claude Code",
         "step.ready.claude": "Claude Code is ready",
         "step.skip.claude": "Claude Code not selected",
+        "step.found.workbuddy": "WorkBuddy found",
+        "step.skip.workbuddy": "WorkBuddy not selected",
         "step.found.desktop": "Claude Desktop found",
         "step.install.desktop": "Downloading and installing Claude Desktop",
         "step.ready.desktop": "Claude Desktop installed",
@@ -232,6 +235,8 @@ final class L10n: ObservableObject {
         "warn.t3.missing": "T3 Code was not found. Config is written; install T3 Code to use it.",
         "warn.t3.agents": "T3 Code is a control plane. Install Claude Code, ChatGPT/Codex, or OpenCode so T3 has an agent to drive.",
         "warn.desktop.missing": "Claude Desktop is not installed yet. Config is written; install Claude.app to use it.",
+        "warn.workbuddy.missing": "WorkBuddy is not installed yet. Model config is written; install WorkBuddy to use it.",
+        "warn.workbuddy.install": "Install WorkBuddy from workbuddy.ai, then configure again.",
         "warn.desktop.fail": "Claude Desktop config did not finish: %@"
     ]
 
@@ -290,11 +295,12 @@ final class L10n: ObservableObject {
         "guide.time": "通常 3–10 分钟",
         "guide.wifi": "保持网络连接。首次安装可能需要下载数百 MB，通常需要 3–10 分钟。",
         "guide.lock": "会先备份并清理旧鉴权；对话、项目、工作区、MCP 和普通设置都会保留。",
-        "guide.install": "勾选且本机没有的会直接下载：ChatGPT、Claude Desktop、Claude Code、Cursor、Gemini CLI、OpenCode、T3 Code、Cline、Kilo Code。",
+        "guide.install": "勾选且本机没有的会自动安装：Codex（ChatGPT 桌面版）、Claude Code。WorkBuddy 只写入配置，需要先从 workbuddy.ai 安装。",
         "guide.config": "选中的客户端如果还没装，启动器会直接下载，再写入配置。自定义名称会交给 Codex CLI。",
         "configure.custom": "其他客户端",
         "configure.custom.placeholder": "例如 Crush、Aider、Goose",
         "configure.custom.hint": "可选。Codex CLI 会按这个名字写入 OpenAI 兼容配置。上面的已知卡片由启动器直接配置。",
+        "configure.clients.hint": "可多选。启动器会把你的 Rivo 密钥写入每个勾选的客户端。",
         "step.custom.running": "正在用 Codex CLI 配置 %@",
         "step.custom.done": "Codex CLI 已写入 %@ 配置",
         "warn.custom.codex": "本机没有 Codex CLI，%@ 未配置。请先接入 ChatGPT，或自行安装 Codex CLI 后再配置。",
@@ -337,6 +343,8 @@ final class L10n: ObservableObject {
         "step.install.claude": "正在安装 Claude Code",
         "step.ready.claude": "Claude Code 已就绪",
         "step.skip.claude": "未选择 Claude Code",
+        "step.found.workbuddy": "已检测到 WorkBuddy",
+        "step.skip.workbuddy": "未选择 WorkBuddy",
         "step.found.desktop": "已检测到 Claude Desktop",
         "step.install.desktop": "正在下载并安装 Claude Desktop",
         "step.ready.desktop": "Claude Desktop 已安装",
@@ -396,6 +404,8 @@ final class L10n: ObservableObject {
         "warn.t3.missing": "尚未找到 T3 Code，配置已写入。安装 T3 Code 后即可使用。",
         "warn.t3.agents": "T3 Code 是控制面。请再安装 Claude Code、ChatGPT/Codex 或 OpenCode，T3 才有可驱动的 agent。",
         "warn.desktop.missing": "Claude Desktop 尚未安装，配置已写入。安装 Claude.app 后即可使用。",
+        "warn.workbuddy.missing": "尚未安装 WorkBuddy，模型配置已写入。安装 WorkBuddy 后即可使用。",
+        "warn.workbuddy.install": "请先从 workbuddy.ai 安装 WorkBuddy，然后再执行一次配置。",
         "warn.desktop.fail": "Claude Desktop 配置未完成：%@"
     ]
 

@@ -1,8 +1,7 @@
 # Rivo Launcher for macOS
 
 面向 AI 新手的 Mac 桌面安装器。登录后显示图形化五阶段安装进度，自动完成官方
-ChatGPT.app（Codex 模式）、官方 Claude.app、Claude Code，以及已有 Cursor、
-Gemini CLI、Cline 的旧鉴权迁移与中转站配置。
+ChatGPT.app（Codex 模式）、Claude Code，以及 WorkBuddy 的自定义模型接入配置。
 
 Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
@@ -10,7 +9,7 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 1. 打开助手后用系统浏览器登录 `https://rivoapi.ai/sign-in?from=launcher`。Google 和邮箱都在浏览器里完成。登录后站点把钥匙交回 `rivo-launcher://auth`，自动创建（或复用）名为 `Rivo Launcher` 的密钥，读取 `https://api.rivoapi.ai/v1/models`，并一次接入官方 ChatGPT 和 Claude。不用粘贴，也不用再点一次配置。
 2. 已有 Key 仍可在登录页展开手动粘贴后点下一步。验证时读取 `/v1/models`，不用填模型。目录里有的模型这把 Key 都能打。
-3. 默认组合会安装 ChatGPT 和 Claude Desktop 并写入配置；打开 ChatGPT 或 Claude 即可切换。Claude Code 可单独选择并安装。站点也可以用 `rivo-launcher://auth?key=` 回跳，回跳后同样自动配置。
+3. 默认勾选 ChatGPT（Codex）和 Claude Code，安装后直接写配置；WorkBuddy 需要先从 workbuddy.ai 安装，启动器会把中转站写进 `~/.workbuddy/models.json`。站点也可以用 `rivo-launcher://auth?key=` 回跳，回跳后同样自动配置。
 4. 手动选其他客户端时，点“一键配置”。启动器准备官方 Codex CLI，由 Codex CLI 完成扫描、备份、旧鉴权清理、客户端安装更新、配置写入和桌面入口。
 5. Codex CLI 失败时回退到确定性安装与清理流程。
 6. 两个主界面都提供“一键删除启动器”。
@@ -30,9 +29,9 @@ Windows 对照实现：`../windows/`。产品规则相同，平台桥不同。
 
 ### 客户端范围
 
-- 自动下载安装：ChatGPT、Claude Desktop、Claude Code、OpenCode、T3 Code。
-- 仅自动配置：Cursor、Gemini CLI、Cline。
-- T3 Code 是控制面：写入 `~/.t3/userdata/settings.json` 的 Rivo Claude / Rivo Codex 实例，并把 Codex 连到独立的 `~/.codex-rivo`。它会驱动本机已有的 Claude Code、Codex 或 OpenCode，不会在只勾选 T3 时强行安装 ChatGPT 或 Claude Code。
+- 自动下载安装：ChatGPT（Codex）、Claude Code。
+- 仅写入配置：WorkBuddy（`~/.workbuddy/models.json`，需要用户自己先安装）。
+- Claude Desktop、Cursor、Gemini CLI、Cline、Kilo Code、OpenCode、T3 Code 的适配代码仍保留，但界面不再提供。
 
 ## 构建
 

@@ -8,10 +8,9 @@ Windows 版自动下载、安装、更新和配置：
 
 - ChatGPT 桌面版 / Codex
 - Claude Code
-- OpenCode CLI
-- T3 Code
+- WorkBuddy（只写入自定义模型配置，需先自行安装）
 
-Claude Desktop、Cursor、Gemini CLI 和 Cline 当前只在 macOS 版中提供。默认仍一次接入 ChatGPT 和 Claude Code；OpenCode 和 T3 Code 可另外勾选。
+启动器只提供这三个接入场景，默认勾选 ChatGPT 和 Claude Code。Claude Desktop、Cursor、Gemini CLI、Cline、Kilo Code、OpenCode、T3 Code 的适配代码仍保留，但界面不再提供。
 
 ## 当前流程
 
@@ -76,7 +75,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 1. 双击 `Rivo Launcher Setup.exe`，安装完成后会自动打开启动器并弹出系统浏览器登录页。
 2. 卸载时可点击任意主界面左下角的“一键删除启动器”，也可以从 Windows“设置 → 应用 → 已安装的应用”卸载。
 3. 卸载会清除启动器程序、本地 API Key、连接设置、缓存、日志、启动器快捷方式、登录回跳协议和卸载注册信息。
-4. 卸载不会卸载 ChatGPT / Claude Code / OpenCode / T3 Code，会保留它们的桌面快捷方式，也不会修改它们的 `config.toml`、`settings.json` 或其他配置文件。
+4. 卸载不会卸载 ChatGPT / Claude Code / WorkBuddy，会保留它们的桌面快捷方式，也不会修改它们的 `config.toml`、`settings.json` 或 `~/.workbuddy/models.json`。
 
 ## 使用边界
 
@@ -96,5 +95,5 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1 -Package
 ## 已知限制
 
 - 当前构建未做商业代码签名，Windows SmartScreen 可能显示“未知发布者”。
-- Windows 官方包是 ChatGPT 桌面版 + Claude Code。Mac 另含 Claude Desktop / Cursor / Gemini / Cline。
+- Windows 官方包与 Mac 一致：ChatGPT 桌面版 + Claude Code，外加 WorkBuddy 的模型配置。
 - Windows Credential Manager 中的已识别 Codex/Claude 凭据会通过官方 logout 或 `cmdkey` 清理；这类系统凭据无法从文件备份还原。

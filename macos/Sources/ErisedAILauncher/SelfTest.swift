@@ -622,34 +622,27 @@ enum SelfTest {
 
     private static func testClientSelectionToggles() throws {
         let session = Session()
+        try require(ClientChoice.offered == [.codex, .claude, .workbuddy], "three offered clients")
         try require(session.isSelected(.codex), "default chatgpt")
-        try require(session.isSelected(.claudeDesktop), "default desktop")
-        try require(!session.isSelected(.claude), "default no claude code")
+        try require(session.isSelected(.claude), "default claude code")
+        try require(!session.isSelected(.workbuddy), "default no workbuddy")
         try require(!session.isSelected(.cursor), "default no cursor")
 
         session.selectClient(.codex)
         try require(!session.isSelected(.codex), "chatgpt toggles off")
-        try require(session.isSelected(.claudeDesktop), "desktop stays on")
+        try require(session.isSelected(.claude), "claude code stays on")
 
-        session.selectClient(.cursor)
-        try require(session.isSelected(.cursor), "cursor toggles on")
-        try require(session.isSelected(.claudeDesktop), "desktop still on with cursor")
-        try require(!session.isSelected(.codex), "chatgpt still off")
+        session.selectClient(.workbuddy)
+        try require(session.isSelected(.workbuddy), "workbuddy toggles on")
+        try require(session.selectedChoices == [.claude, .workbuddy], "selection only holds offered clients")
 
         session.selectClient(.claude)
-        try require(session.isSelected(.claude), "claude code independent")
-        try require(session.isSelected(.cursor), "cursor still on")
-        try require(session.selectedChoices.contains(.claudeDesktop), "multi-select keeps desktop")
-        try require(!session.officialBundleSelected, "mixed combo is not the official pair")
+        try require(session.selectedChoices == [.workbuddy], "toggling claude off keeps workbuddy")
 
-        session.selectClient(.opencode)
-        session.selectClient(.t3)
-        try require(session.isSelected(.opencode), "opencode independent")
-        try require(session.isSelected(.t3), "t3 independent")
-        try require(!session.officialBundleSelected, "t3 combo is not the official pair")
+        session.selectClient(.cursor)
+        try require(session.isSelected(.cursor), "retained case still toggles")
+        try require(!session.selectedChoices.contains(.cursor), "dropped client stays out of the selection")
 
-        session.selectClient(.kilo)
-        try require(session.isSelected(.kilo), "kilo independent")
         session.customClient = "Windsurf"
         try require(session.hasCustomClient, "custom counts as selection")
         session.customClient = "  "

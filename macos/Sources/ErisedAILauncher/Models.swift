@@ -31,6 +31,7 @@ struct ConnectionProfile: Codable {
     var connectionKind: String
     var installChatGPT: Bool
     var installClaudeCode: Bool
+    var installWorkBuddy: Bool = false
     var installClaudeDesktop: Bool
     var installCursor: Bool
     var installGemini: Bool
@@ -48,6 +49,7 @@ struct InstallRequest {
     var launcherRelayModel: String
     var installChatGPT: Bool
     var installClaudeCode: Bool
+    var installWorkBuddy: Bool = false
     var installClaudeDesktop: Bool
     var installCursor: Bool
     var installGemini: Bool
@@ -83,8 +85,8 @@ extension InstallRequest {
 
     var selectedClientCount: Int {
         [
-            installChatGPT, installClaudeCode, installClaudeDesktop, installCursor,
-            installGemini, installCline, installOpenCode, installT3, installKilo
+            installChatGPT, installClaudeCode, installWorkBuddy, installClaudeDesktop,
+            installCursor, installGemini, installCline, installOpenCode, installT3, installKilo
         ]
             .filter { $0 }
             .count
@@ -95,6 +97,7 @@ extension InstallRequest {
         installChatGPT
             && installClaudeDesktop
             && !installClaudeCode
+            && !installWorkBuddy
             && !installCursor
             && !installGemini
             && !installCline
@@ -110,9 +113,10 @@ extension InstallRequest {
 
     var selectedClientNames: [String] {
         var names: [String] = []
-        if installChatGPT { names.append("ChatGPT") }
-        if installClaudeDesktop { names.append("Claude Desktop") }
+        if installChatGPT { names.append("Codex") }
         if installClaudeCode { names.append("Claude Code") }
+        if installWorkBuddy { names.append("WorkBuddy") }
+        if installClaudeDesktop { names.append("Claude Desktop") }
         if installCursor { names.append("Cursor") }
         if installGemini { names.append("Gemini CLI") }
         if installCline { names.append("Cline") }

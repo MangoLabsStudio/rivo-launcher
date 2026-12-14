@@ -35,6 +35,7 @@ namespace FastAgent
         public string LauncherRelayModel;
         public bool InstallChatGpt;
         public bool InstallClaudeCode;
+        public bool InstallWorkBuddy;
         public bool InstallOpenCode;
         public bool InstallT3;
         public bool UseCustomRelay;

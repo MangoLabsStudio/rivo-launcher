@@ -13,6 +13,7 @@
 - Cline icon: rasterized from the public ToC `cline.webp` asset.
 - Gemini icon: a local sparkle mark for Gemini CLI.
 - OpenCode, Crush, Aider, Continue, Roo Code, Goose, and T3 Code icons: local geometric marks for those community harnesses.
+- WorkBuddy icon: `https://download.codebuddy.ai/web/workbuddy-ai/.../assets/logo.svg`, rasterized to 128×128 from WorkBuddy's official site.
 
 These marks are used only to identify the corresponding third-party clients.
 This product is not affiliated with or endorsed by OpenAI, Anthropic, Cursor, Google, Cline, or those community projects.

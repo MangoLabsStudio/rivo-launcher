@@ -35,8 +35,7 @@ namespace FastAgent
         private readonly bool autoOnboard;
         private OptionCard chatGptOption;
         private OptionCard claudeOption;
-        private OptionCard openCodeOption;
-        private OptionCard t3Option;
+        private OptionCard workBuddyOption;
         private CardPanel installCard;
         private CardPanel completionPanel;
         private ToolLogoButton openChatGptButton;
@@ -172,27 +171,17 @@ namespace FastAgent
             claudeOption.SetBounds(386, 84, 338, 72);
             card.Controls.Add(claudeOption);
 
-            openCodeOption = new OptionCard();
-            openCodeOption.Name = "OpenCodeOption";
-            openCodeOption.Title = "OpenCode";
-            openCodeOption.Description = "";
-            openCodeOption.Glyph = ToolGlyphKind.OpenCode;
-            openCodeOption.Checked = false;
-            openCodeOption.SetBounds(24, 164, 338, 72);
-            card.Controls.Add(openCodeOption);
-
-            t3Option = new OptionCard();
-            t3Option.Name = "T3Option";
-            t3Option.Title = "T3 Code";
-            t3Option.Description = "";
-            t3Option.Glyph = ToolGlyphKind.T3;
-            t3Option.Checked = false;
-            t3Option.SetBounds(386, 164, 338, 72);
-            card.Controls.Add(t3Option);
+            workBuddyOption = new OptionCard();
+            workBuddyOption.Name = "WorkBuddyOption";
+            workBuddyOption.Title = "WorkBuddy";
+            workBuddyOption.Description = "";
+            workBuddyOption.Glyph = ToolGlyphKind.OpenCode;
+            workBuddyOption.Checked = false;
+            workBuddyOption.SetBounds(24, 164, 700, 72);
+            card.Controls.Add(workBuddyOption);
             chatGptOption.CheckedChanged += delegate { HandleSelectionChanged(); };
             claudeOption.CheckedChanged += delegate { HandleSelectionChanged(); };
-            openCodeOption.CheckedChanged += delegate { HandleSelectionChanged(); };
-            t3Option.CheckedChanged += delegate { HandleSelectionChanged(); };
+            workBuddyOption.CheckedChanged += delegate { HandleSelectionChanged(); };
 
             Label guideTitle = AppTheme.Label(
                 "开始前请注意 · Key 已由 Rivo 自动准备好",
@@ -377,11 +366,12 @@ namespace FastAgent
             LauncherSelectionUiState state = BuildSelectionUiState(
                 chatGptOption.Checked,
                 claudeOption.Checked,
-                openCodeOption.Checked,
-                t3Option.Checked,
+                false,
+                false,
                 chatGptOption.Checked &&
                     IsProcessRunning("ChatGPT", "OpenAI.Codex"),
-                claudeOption.Checked && IsProcessRunning("claude"));
+                claudeOption.Checked && IsProcessRunning("claude"),
+                workBuddyOption.Checked);
             string stateKey = state.ActionText + "|" + state.StatusText;
             if (!resetProgress && stateKey == lastSelectionRenderKey)
             {
@@ -418,7 +408,8 @@ namespace FastAgent
             bool openCode,
             bool t3,
             bool chatGptRunning,
-            bool claudeCodeRunning)
+            bool claudeCodeRunning,
+            bool workBuddy = false)
         {
             List<string> running = new List<string>();
             if (chatGpt && chatGptRunning)
@@ -433,6 +424,7 @@ namespace FastAgent
             List<string> selected = new List<string>();
             if (chatGpt) selected.Add("ChatGPT");
             if (claudeCode) selected.Add("Claude Code");
+            if (workBuddy) selected.Add("WorkBuddy");
             if (openCode) selected.Add("OpenCode");
             if (t3) selected.Add("T3 Code");
             string joined = JoinClientNames(selected.ToArray());
@@ -505,8 +497,7 @@ namespace FastAgent
             }
             if (!chatGptOption.Checked &&
                 !claudeOption.Checked &&
-                !openCodeOption.Checked &&
-                !t3Option.Checked)
+                !workBuddyOption.Checked)
             {
                 ShowError("请至少选择一个客户端。");
                 return;
@@ -570,16 +561,14 @@ namespace FastAgent
 
             bool installChatGpt = chatGptOption.Checked;
             bool installClaude = claudeOption.Checked;
-            bool installOpenCode = openCodeOption.Checked;
-            bool installT3 = t3Option.Checked;
+            bool installWorkBuddy = workBuddyOption.Checked;
             InstallRequest request = new InstallRequest
             {
                 Operation = SetupOperation.Onboard,
                 ApiKey = key,
                 InstallChatGpt = installChatGpt,
                 InstallClaudeCode = installClaude,
-                InstallOpenCode = installOpenCode,
-                InstallT3 = installT3,
+                InstallWorkBuddy = installWorkBuddy,
                 ConnectionKind = connectionKind,
                 UseCustomRelay = useCustomRelay,
                 RelayBaseUrl = origin,
@@ -687,8 +676,7 @@ namespace FastAgent
             isBusy = busy;
             chatGptOption.Enabled = !busy;
             claudeOption.Enabled = !busy;
-            openCodeOption.Enabled = !busy;
-            t3Option.Enabled = !busy;
+            workBuddyOption.Enabled = !busy;
             deleteButton.Enabled = !busy;
             if (busy)
             {

@@ -74,6 +74,15 @@ final class InstallerService {
             reportStep("claude", .skipped, "未选择 Claude Code", 55)
         }
         installOptionalClients(request, tools: &tools, percent: 58)
+        if request.installWorkBuddy {
+            if WorkBuddyApp.detect().isInstalled {
+                reportStep("workbuddy", .completed, L10n.shared.t("step.found.workbuddy"), 58)
+            } else {
+                reportStep("workbuddy", .skipped, L10n.shared.t("warn.workbuddy.install"), 58)
+            }
+        } else {
+            reportStep("workbuddy", .skipped, L10n.shared.t("step.skip.workbuddy"), 58)
+        }
         if request.installClaudeDesktop {
             if ClaudeDesktopApp.detect().isInstalled {
                 reportStep("claude-desktop", .completed, "已检测到 Claude Desktop", 58)
@@ -306,6 +315,18 @@ final class InstallerService {
             }
             log("Claude Code 已写入中转站配置。")
         }
+        if request.installWorkBuddy {
+            try WorkBuddyApp.applyRelay(
+                baseURL: try openAIOrigin(for: request),
+                gptModel: request.relayModel,
+                claudeModel: request.claudeModel,
+                apiKey: request.apiKey
+            )
+            if !WorkBuddyApp.detect().isInstalled {
+                tools.warnings.append(L10n.shared.t("warn.workbuddy.missing"))
+            }
+            log("WorkBuddy 已写入自定义模型配置。")
+        }
         if request.installCursor {
             let origin = try openAIOrigin(for: request)
             try CursorSettingsStore.applyRelay(
@@ -458,6 +479,9 @@ final class InstallerService {
         lines.append(request.installClaudeCode
             ? "Claude Code：\(ClaudeCode.detectPath() ?? "未安装")"
             : "Claude Code：未选择")
+        lines.append(request.installWorkBuddy
+            ? "WorkBuddy：\(WorkBuddyApp.detect().location?.path ?? "未安装")"
+            : "WorkBuddy：未选择")
         lines.append(request.installClaudeDesktop
             ? "Claude Desktop：\(ClaudeDesktopApp.detect().location?.path ?? "未安装")"
             : "Claude Desktop：未选择")
@@ -498,6 +522,7 @@ final class InstallerService {
             connectionKind: request.connectionKind.rawValue,
             installChatGPT: request.installChatGPT,
             installClaudeCode: request.installClaudeCode,
+            installWorkBuddy: request.installWorkBuddy,
             installClaudeDesktop: request.installClaudeDesktop,
             installCursor: request.installCursor,
             installGemini: request.installGemini,

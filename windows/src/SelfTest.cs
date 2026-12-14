@@ -758,8 +758,7 @@ namespace FastAgent
                 Require(
                     form.Controls.Find("ChatGptOption", true).Length == 1 &&
                     form.Controls.Find("ClaudeCodeOption", true).Length == 1 &&
-                    form.Controls.Find("OpenCodeOption", true).Length == 1 &&
-                    form.Controls.Find("T3Option", true).Length == 1 &&
+                    form.Controls.Find("WorkBuddyOption", true).Length == 1 &&
                     form.Controls.Find("ConfigureButton", true).Length == 1,
                     "client selection controls are incomplete");
                 LauncherSelectionUiState claudeOnly =

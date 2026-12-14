@@ -243,6 +243,178 @@ namespace FastAgent
         }
     }
 
+    internal static class WorkBuddyApp
+    {
+        public const string VendorName = "OpenAI";
+
+        public static string ConfigPath()
+        {
+            return ConfigPath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        }
+
+        public static string ConfigPath(string home)
+        {
+            if (String.IsNullOrWhiteSpace(home))
+            {
+                throw new UserFacingException("WorkBuddy 配置目录无效。");
+            }
+            return Path.Combine(home, ".workbuddy", "models.json");
+        }
+
+        public static bool IsInstalled()
+        {
+            string local = Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData);
+            string programFiles = Environment.GetFolderPath(
+                Environment.SpecialFolder.ProgramFiles);
+            string[] candidates =
+            {
+                Path.Combine(local, "Programs", "WorkBuddy", "WorkBuddy.exe"),
+                Path.Combine(programFiles, "WorkBuddy", "WorkBuddy.exe")
+            };
+            foreach (string candidate in candidates)
+            {
+                if (File.Exists(candidate))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// WorkBuddy 只支持 OpenAI Chat Completions 协议，自定义模型存的是完整地址。
+        public static string ChatCompletionsUrl(string baseUrl)
+        {
+            string value = (baseUrl ?? String.Empty).Trim();
+            while (value.EndsWith("/", StringComparison.Ordinal))
+            {
+                value = value.Substring(0, value.Length - 1);
+            }
+            if (value.Length == 0)
+            {
+                throw new UserFacingException("中转站地址无效。");
+            }
+            if (value.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
+            {
+                return value;
+            }
+            return value + "/chat/completions";
+        }
+
+        public static void ApplyRelay(
+            string home,
+            string baseUrl,
+            string gptModel,
+            string claudeModel,
+            string apiKey)
+        {
+            string endpoint = ChatCompletionsUrl(baseUrl);
+            string path = ConfigPath(home);
+            Dictionary<string, object> root = ReadObject(path);
+
+            List<string> wanted = new List<string>();
+            foreach (string model in new[] { gptModel, claudeModel })
+            {
+                if (!String.IsNullOrWhiteSpace(model) && !wanted.Contains(model))
+                {
+                    wanted.Add(model);
+                }
+            }
+
+            List<object> models = new List<object>();
+            IList existing = root.ContainsKey("models") ? root["models"] as IList : null;
+            if (existing != null)
+            {
+                foreach (object entry in existing)
+                {
+                    Dictionary<string, object> dict = entry as Dictionary<string, object>;
+                    if (dict != null &&
+                        dict.ContainsKey("id") &&
+                        dict.ContainsKey("vendor") &&
+                        wanted.Contains(Convert.ToString(dict["id"])) &&
+                        Convert.ToString(dict["vendor"]) == VendorName)
+                    {
+                        continue;
+                    }
+                    models.Add(entry);
+                }
+            }
+            foreach (string model in wanted)
+            {
+                Dictionary<string, object> entry = new Dictionary<string, object>();
+                entry["id"] = model;
+                entry["name"] = model;
+                entry["vendor"] = VendorName;
+                entry["url"] = endpoint;
+                entry["apiKey"] = apiKey;
+                entry["maxInputTokens"] = 200000;
+                entry["maxOutputTokens"] = 8192;
+                models.Add(entry);
+            }
+            root["models"] = models;
+
+            List<object> available = new List<object>();
+            IList existingAvailable =
+                root.ContainsKey("availableModels") ? root["availableModels"] as IList : null;
+            if (existingAvailable != null)
+            {
+                foreach (object model in existingAvailable)
+                {
+                    available.Add(model);
+                }
+            }
+            foreach (string model in wanted)
+            {
+                if (!available.Contains(model))
+                {
+                    available.Add(model);
+                }
+            }
+            root["availableModels"] = available;
+
+            WriteJson(path, root);
+        }
+
+        private static Dictionary<string, object> ReadObject(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return new Dictionary<string, object>();
+            }
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            if (String.IsNullOrWhiteSpace(text))
+            {
+                return new Dictionary<string, object>();
+            }
+            Dictionary<string, object> root =
+                new JavaScriptSerializer().DeserializeObject(text)
+                as Dictionary<string, object>;
+            if (root == null)
+            {
+                throw new UserFacingException(
+                    "现有 WorkBuddy 配置不是合法 JSON。为避免覆盖，安装已停止。");
+            }
+            return root;
+        }
+
+        private static void WriteJson(string path, Dictionary<string, object> root)
+        {
+            string directory = Path.GetDirectoryName(path);
+            if (!String.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+            if (File.Exists(path))
+            {
+                File.Copy(path, Path.Combine(directory, "models.rivo.bak.json"), true);
+            }
+            File.WriteAllText(
+                path,
+                JsonPrettyPrinter.Serialize(root),
+                new UTF8Encoding(false));
+        }
+    }
+
     internal static class T3CodeApp
     {
         public static string SettingsPath()

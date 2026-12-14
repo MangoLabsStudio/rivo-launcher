@@ -379,8 +379,9 @@ enum ClientRuntime {
     static func isInstalled(_ choice: ClientChoice) -> Bool {
         switch choice {
         case .codex: return ChatGPTApp.detect().isInstalled
-        case .claudeDesktop: return ClaudeDesktopApp.detect().isInstalled
         case .claude: return ClaudeCode.detectPath() != nil
+        case .workbuddy: return WorkBuddyApp.detect().isInstalled
+        case .claudeDesktop: return ClaudeDesktopApp.detect().isInstalled
         case .cursor: return CursorApp.detect().isInstalled
         case .gemini: return GeminiCLI.detectRealPath() != nil
         case .opencode: return OpenCodeApp.detectPath() != nil
@@ -399,8 +400,8 @@ enum ClientRuntime {
     static func install(_ choice: ClientChoice, log: @escaping (String) -> Void) throws {
         switch choice {
         case .codex: _ = try ChatGPTApp.installOrUpdate(log: log)
-        case .claudeDesktop: _ = try ClaudeDesktopApp.installOrUpdate(log: log)
         case .claude: _ = try ClaudeCode.installOrUpdate(log: log)
+        case .workbuddy: _ = try WorkBuddyApp.installOrUpdate(log: log)
         case .cursor: _ = try CursorApp.installOrUpdate(log: log)
         case .gemini: try GeminiCLI.installOrUpdate(log: log)
         case .opencode: try OpenCodeApp.installOrUpdate(log: log)
@@ -413,8 +414,8 @@ enum ClientRuntime {
     static func launch(_ choice: ClientChoice) {
         switch choice {
         case .codex: ChatGPTApp.open()
-        case .claudeDesktop: ClaudeDesktopApp.open()
         case .claude: ClaudeCode.open()
+        case .workbuddy: WorkBuddyApp.open()
         case .cursor: CursorApp.open()
         case .gemini: GeminiCLI.open()
         case .opencode: OpenCodeApp.open()

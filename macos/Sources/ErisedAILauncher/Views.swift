@@ -10,8 +10,10 @@ enum Screen {
 
 enum ClientChoice: String, CaseIterable, Identifiable {
     case codex
-    case claudeDesktop
     case claude
+    case workbuddy
+    // Retained so saved profiles and older builds keep decoding; no longer offered.
+    case claudeDesktop
     case cursor
     case gemini
     case opencode
@@ -19,13 +21,17 @@ enum ClientChoice: String, CaseIterable, Identifiable {
     case cline
     case kilo
 
+    /// The only client scenarios the launcher imports a key into.
+    static let offered: [ClientChoice] = [.codex, .claude, .workbuddy]
+
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .codex: return "ChatGPT"
-        case .claudeDesktop: return "Claude Desktop"
+        case .codex: return "Codex"
         case .claude: return "Claude Code"
+        case .workbuddy: return "WorkBuddy"
+        case .claudeDesktop: return "Claude Desktop"
         case .cursor: return "Cursor"
         case .gemini: return "Gemini CLI"
         case .opencode: return "OpenCode"
@@ -38,7 +44,9 @@ enum ClientChoice: String, CaseIterable, Identifiable {
     var asset: String {
         switch self {
         case .codex: return "chatgpt-icon"
-        case .claudeDesktop, .claude: return "claude-icon"
+        case .claude: return "claude-icon"
+        case .workbuddy: return "workbuddy-icon"
+        case .claudeDesktop: return "claude-icon"
         case .cursor: return "cursor-icon"
         case .gemini: return "gemini-icon"
         case .opencode: return "opencode-icon"
@@ -66,8 +74,9 @@ final class Session: ObservableObject {
     @Published var clientKey = ""
     @Published var clientModel = ErisedRelayAPI.defaultClientModel
     @Published var installChatGPT = true
-    @Published var installClaude = false
-    @Published var installClaudeDesktop = true
+    @Published var installClaude = true
+    @Published var installWorkBuddy = false
+    @Published var installClaudeDesktop = false
     @Published var installCursor = false
     @Published var installGemini = false
     @Published var installCline = false
@@ -117,7 +126,7 @@ final class Session: ObservableObject {
     }
 
     var selectedChoices: [ClientChoice] {
-        ClientChoice.allCases.filter(isSelected)
+        ClientChoice.offered.filter(isSelected)
     }
 
     var selectedChoiceSet: Set<ClientChoice> {
@@ -145,8 +154,9 @@ final class Session: ObservableObject {
     func isSelected(_ choice: ClientChoice) -> Bool {
         switch choice {
         case .codex: return installChatGPT
-        case .claudeDesktop: return installClaudeDesktop
         case .claude: return installClaude
+        case .workbuddy: return installWorkBuddy
+        case .claudeDesktop: return installClaudeDesktop
         case .cursor: return installCursor
         case .gemini: return installGemini
         case .cline: return installCline
@@ -159,8 +169,9 @@ final class Session: ObservableObject {
     func setSelected(_ choice: ClientChoice, _ value: Bool) {
         switch choice {
         case .codex: installChatGPT = value
-        case .claudeDesktop: installClaudeDesktop = value
         case .claude: installClaude = value
+        case .workbuddy: installWorkBuddy = value
+        case .claudeDesktop: installClaudeDesktop = value
         case .cursor: installCursor = value
         case .gemini: installGemini = value
         case .cline: installCline = value
@@ -209,7 +220,9 @@ final class Session: ObservableObject {
             chatGptRunning: installChatGPT && ChatGPTApp.isRunning(),
             claudeDesktopRunning: installClaudeDesktop && ClaudeDesktopApp.isRunning(),
             claudeCodeRunning: installClaude && ClaudeCode.isRunning(),
-            cursorRunning: installCursor && CursorApp.isRunning()
+            cursorRunning: installCursor && CursorApp.isRunning(),
+            installWorkBuddy: installWorkBuddy,
+            workBuddyRunning: installWorkBuddy && WorkBuddyApp.isRunning()
         )
         setRunningWarning(next)
     }
@@ -222,13 +235,16 @@ final class Session: ObservableObject {
         chatGptRunning: Bool,
         claudeDesktopRunning: Bool,
         claudeCodeRunning: Bool,
-        cursorRunning: Bool
+        cursorRunning: Bool,
+        installWorkBuddy: Bool = false,
+        workBuddyRunning: Bool = false
     ) -> String? {
         var names: [String] = []
-        if installChatGPT && chatGptRunning { names.append("ChatGPT / Codex") }
+        if installChatGPT && chatGptRunning { names.append("Codex") }
         if installClaudeDesktop && claudeDesktopRunning { names.append("Claude Desktop") }
         if installClaudeCode && claudeCodeRunning { names.append("Claude Code") }
         if installCursor && cursorRunning { names.append("Cursor") }
+        if installWorkBuddy && workBuddyRunning { names.append("WorkBuddy") }
         guard !names.isEmpty else { return nil }
         return L10n.shared.format("status.running", L10n.shared.join(names))
     }
@@ -288,14 +304,16 @@ final class Session: ObservableObject {
             clientModel = profile.relayModel
             installChatGPT = profile.installChatGPT
             installClaude = profile.installClaudeCode
-            installClaudeDesktop = profile.installClaudeDesktop
-            installCursor = profile.installCursor
-            installGemini = profile.installGemini
-            installCline = profile.installCline
-            installOpenCode = profile.installOpenCode
-            installT3 = profile.installT3
-            installKilo = profile.installKilo
-            customClient = profile.customClient
+            installWorkBuddy = profile.installWorkBuddy
+            // Clients dropped from the product are never restored.
+            installClaudeDesktop = false
+            installCursor = false
+            installGemini = false
+            installCline = false
+            installOpenCode = false
+            installT3 = false
+            installKilo = false
+            customClient = ""
             let official = profile.installChatGPT
                 && profile.installClaudeDesktop
                 && !profile.installClaudeCode
@@ -307,11 +325,9 @@ final class Session: ObservableObject {
                 && !profile.installKilo
                 && profile.customClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let exclusiveCount = [
-                profile.installChatGPT, profile.installClaudeCode, profile.installClaudeDesktop,
-                profile.installCursor, profile.installGemini, profile.installCline,
-                profile.installOpenCode, profile.installT3, profile.installKilo
+                profile.installChatGPT, profile.installClaudeCode, profile.installWorkBuddy
             ].filter({ $0 }).count
-            if exclusiveCount >= 1 || !profile.customClient.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if exclusiveCount >= 1 {
                 lastConfiguredChoices = selectedChoiceSet
                 lastConfigured = selectedChoice
                 lastConfiguredCustom = trimmedCustomClient
@@ -460,8 +476,9 @@ final class Session: ObservableObject {
 
     func resetToDefaultSelection() {
         installChatGPT = true
-        installClaude = false
-        installClaudeDesktop = true
+        installClaude = true
+        installWorkBuddy = false
+        installClaudeDesktop = false
         installCursor = false
         installGemini = false
         installCline = false
@@ -526,6 +543,7 @@ final class Session: ObservableObject {
                 launcherRelayModel: launcher.relayModel,
                 installChatGPT: installChatGPT,
                 installClaudeCode: installClaude,
+                installWorkBuddy: installWorkBuddy,
                 installClaudeDesktop: installClaudeDesktop,
                 installCursor: installCursor,
                 installGemini: installGemini,
@@ -820,7 +838,7 @@ struct ConfigureView: View {
                     ],
                     spacing: 12
                 ) {
-                    ForEach(ClientChoice.allCases) { choice in
+                    ForEach(ClientChoice.offered) { choice in
                         ToolChoice(
                             title: choice.title,
                             asset: choice.asset,
@@ -829,20 +847,12 @@ struct ConfigureView: View {
                         )
                     }
                 }
-                LabeledField(
-                    title: l10n.t("configure.custom"),
-                    text: $session.customClient,
-                    placeholder: l10n.t("configure.custom.placeholder")
-                )
-                .padding(.top, 4)
-                Text(l10n.t("configure.custom.hint"))
+                Text(l10n.t("configure.clients.hint"))
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.muted)
+                    .padding(.top, 4)
             }
             .frame(maxHeight: 340)
-            .onChange(of: session.customClient) { _, _ in
-                session.refreshSelectionStatus()
-            }
             if session.selectedMatchesConfigured {
                 CompletionGuideCard(session: session)
                 LazyVGrid(
