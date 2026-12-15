@@ -1,6 +1,9 @@
 import Foundation
 
 enum CodexConfigPatcher {
+    /// The provider id every relay config and every migrated chat points at.
+    static let relayProviderID = "fastagent_relay"
+
     static func applyRelay(
         configPath: URL,
         helperPath: URL,
@@ -28,7 +31,7 @@ enum CodexConfigPatcher {
         let kept = keepUnrelatedSections(existing)
         var output: [String] = [
             "model = \"\(escapeToml(model))\"",
-            "model_provider = \"fastagent_relay\"",
+            "model_provider = \"\(relayProviderID)\"",
             "model_reasoning_effort = \"high\"",
             "preferred_auth_method = \"apikey\"",
             "forced_login_method = \"api\"",
@@ -39,13 +42,13 @@ enum CodexConfigPatcher {
             output.append("")
         }
         output.append(contentsOf: [
-            "[model_providers.fastagent_relay]",
+            "[model_providers.\(relayProviderID)]",
             "name = \"FastAgent Relay\"",
             "base_url = \"\(escapeToml(baseURL))\"",
             "wire_api = \"responses\"",
             "requires_openai_auth = false",
             "",
-            "[model_providers.fastagent_relay.auth]",
+            "[model_providers.\(relayProviderID).auth]",
             "command = \"/bin/bash\"",
             "args = [\"\(escapeToml(helperPath.path))\"]",
             "timeout_ms = 10000",
@@ -99,8 +102,8 @@ enum CodexConfigPatcher {
                 let name = trimmed.dropFirst().split(separator: "]").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
                 skip = name == "model_providers.deepseek"
                     || name.hasPrefix("model_providers.deepseek.")
-                    || name == "model_providers.fastagent_relay"
-                    || name.hasPrefix("model_providers.fastagent_relay.")
+                    || name == "model_providers.\(relayProviderID)"
+                    || name.hasPrefix("model_providers.\(relayProviderID).")
                     || name == "model_providers.openai"
                     || name.hasPrefix("model_providers.openai.")
                     || name == "profiles"

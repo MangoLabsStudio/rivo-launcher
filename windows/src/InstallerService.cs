@@ -1490,6 +1490,20 @@ namespace FastAgent
                             ? ErisedRelayApi.DefaultModel
                             : request.RelayModel) + "。");
                 }
+
+                if (request.ConnectionKind != ConnectionKind.DeepSeekOfficial)
+                {
+                    // Old chats carry their own provider, so point them at Rivo too.
+                    CodexSessions.Result migrated = CodexSessions.MigrateProvider(
+                        codexHome,
+                        CodexConfigPatcher.RelayProviderId,
+                        Path.Combine(secretStore.BaseDirectory, "backups", "codex-sessions"),
+                        delegate(string line) { Log(line); });
+                    if (migrated.Changed == 0 && migrated.Failed == 0)
+                    {
+                        Log("历史 Codex 会话已经全部指向中转站。");
+                    }
+                }
             }
 
             if (request.InstallClaudeCode)

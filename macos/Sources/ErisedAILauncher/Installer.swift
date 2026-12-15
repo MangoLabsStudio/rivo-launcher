@@ -295,6 +295,17 @@ final class InstallerService {
                 )
             }
             log("ChatGPT 的 Codex 模式已写入中转站配置。")
+            // Old chats carry their own provider, so point them at Rivo too.
+            // OpenAI-official configs never call the relay without this.
+            let migrated = CodexSessions.migrateProvider(
+                homeDirectory: AppPaths.homeDirectory,
+                provider: CodexConfigPatcher.relayProviderID,
+                backupRoot: AppPaths.backupsRoot.appendingPathComponent("codex-sessions", isDirectory: true),
+                log: { self.log($0) }
+            )
+            if migrated.changed == 0 && migrated.failed == 0 {
+                log("历史 Codex 会话已经全部指向中转站。")
+            }
         }
         if request.installClaudeCode {
             switch request.connectionKind {

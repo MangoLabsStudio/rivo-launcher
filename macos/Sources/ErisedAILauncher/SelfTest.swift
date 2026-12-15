@@ -40,6 +40,7 @@ enum SelfTest {
         run("connection classify") { try testClassify() }
         run("relay key validation") { try testKeys() }
         run("Codex config helper") { try testCodexConfig() }
+        run("codex session provider migration") { try testCodexSessionMigration() }
         run("Claude settings helper") { try testClaudeSettings() }
         run("onboarding prompt contract") { try testPrompt() }
         run("auth migration encryption") { try AuthMigration.roundTripSelfTest() }
@@ -125,6 +126,44 @@ enum SelfTest {
         try require(text.contains("command = \"/bin/bash\""), "bash helper")
         try require(!text.lowercased().contains("powershell"), "no powershell")
         try require(text.contains("model = \"gpt-6.1-sol\""), "model")
+    }
+
+    private static func testCodexSessionMigration() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("codex-sessions-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appendingPathComponent("home", isDirectory: true)
+        let file = home.appendingPathComponent(".codex/sessions/2026/12/07/s.jsonl")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let meta = #"{"timestamp":"2026-12-07T09:33:51.000Z","type":"session_meta","payload":{"model_provider":"openai","session_id":"s1"}}"#
+        let later = #"{"type":"event_msg","payload":{"model_provider":"openai"}}"#
+        try (meta + "\n" + later + "\n").write(to: file, atomically: true, encoding: .utf8)
+
+        let backupRoot = root.appendingPathComponent("backup", isDirectory: true)
+        let first = CodexSessions.migrateProvider(
+            homeDirectory: home,
+            provider: CodexConfigPatcher.relayProviderID,
+            backupRoot: backupRoot,
+            log: { _ in }
+        )
+        try require(first.changed == 1, "old chat is repointed")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        try require(text.contains("\"model_provider\":\"fastagent_relay\""), "session meta rewritten")
+        try require(text.contains(later), "later lines stay untouched")
+        let backup = backupRoot
+            .appendingPathComponent("2026/12/07/s.jsonl")
+        try require(FileManager.default.fileExists(atPath: backup.path), "backup kept")
+
+        let second = CodexSessions.migrateProvider(
+            homeDirectory: home,
+            provider: CodexConfigPatcher.relayProviderID,
+            backupRoot: backupRoot,
+            log: { _ in }
+        )
+        try require(second.changed == 0, "second run is a no-op")
     }
 
     private static func testClaudeSettings() throws {

@@ -46,6 +46,7 @@ namespace FastAgent
                 RunTest("launcher credential isolation", delegate { TestLauncherCredentialIsolation(); }, results, ref failures);
                 RunTest("Claude settings merge", delegate { TestClaudeSettings(); }, results, ref failures);
                 RunTest("Codex config redaction", delegate { TestCodexConfig(); }, results, ref failures);
+                RunTest("Codex session migration", delegate { TestCodexSessionMigration(); }, results, ref failures);
                 RunTest("community harness settings", delegate { TestCommunityHarnessSettings(); }, results, ref failures);
                 RunTest("Relay config validation", delegate { TestRelayConfig(); }, results, ref failures);
                 RunTest("Onboarding preflight", delegate { TestOnboardingPreflight(); }, results, ref failures);
@@ -299,6 +300,52 @@ namespace FastAgent
                         ErisedConnection.CodexModel +
                         "\""),
                     "Erised Codex model missing");
+            }
+            finally
+            {
+                TryDelete(directory);
+            }
+        }
+
+        private static void TestCodexSessionMigration()
+        {
+            string directory = NewTempDirectory("codex-sessions");
+            try
+            {
+                string home = Path.Combine(directory, "home");
+                string sessions = Path.Combine(
+                    home, ".codex", "sessions", "2026", "12", "07");
+                Directory.CreateDirectory(sessions);
+                string file = Path.Combine(sessions, "s.jsonl");
+                string meta =
+                    "{\"timestamp\":\"2026-12-07T09:33:51.000Z\",\"type\":\"session_meta\"," +
+                    "\"payload\":{\"model_provider\":\"openai\",\"session_id\":\"s1\"}}";
+                string later =
+                    "{\"type\":\"event_msg\",\"payload\":{\"model_provider\":\"openai\"}}";
+                File.WriteAllText(file, meta + "\n" + later + "\n", new UTF8Encoding(false));
+
+                string backupRoot = Path.Combine(directory, "backup");
+                CodexSessions.Result first = CodexSessions.MigrateProvider(
+                    Path.Combine(home, ".codex"),
+                    CodexConfigPatcher.RelayProviderId,
+                    backupRoot,
+                    null);
+                Require(first.Changed == 1, "old chat was not repointed");
+                string text = File.ReadAllText(file, Encoding.UTF8);
+                Require(
+                    text.Contains("\"model_provider\":\"fastagent_relay\""),
+                    "session meta was not rewritten");
+                Require(text.Contains(later), "later session lines changed");
+                Require(
+                    File.Exists(Path.Combine(backupRoot, "2026", "12", "07", "s.jsonl")),
+                    "session backup missing");
+
+                CodexSessions.Result second = CodexSessions.MigrateProvider(
+                    Path.Combine(home, ".codex"),
+                    CodexConfigPatcher.RelayProviderId,
+                    backupRoot,
+                    null);
+                Require(second.Changed == 0, "second migration is not a no-op");
             }
             finally
             {

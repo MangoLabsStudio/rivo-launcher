@@ -8,6 +8,9 @@ namespace FastAgent
 {
     internal static class CodexConfigPatcher
     {
+        /// Provider id every relay config and every migrated chat points at.
+        public const string RelayProviderId = "fastagent_relay";
+
         public static void Apply(string configPath, string helperPath)
         {
             if (!File.Exists(configPath))
@@ -189,20 +192,20 @@ namespace FastAgent
 
             List<string> output = new List<string>();
             output.Add("model = \"" + EscapeToml(model) + "\"");
-            output.Add("model_provider = \"fastagent_relay\"");
+            output.Add("model_provider = \"" + RelayProviderId + "\"");
             output.Add("model_reasoning_effort = \"high\"");
             output.Add("preferred_auth_method = \"apikey\"");
             output.Add("forced_login_method = \"api\"");
             output.Add("");
             output.AddRange(body);
             output.Add("");
-            output.Add("[model_providers.fastagent_relay]");
+            output.Add("[model_providers." + RelayProviderId + "]");
             output.Add("name = \"FastAgent Relay\"");
             output.Add("base_url = \"" + EscapeToml(baseUrl) + "\"");
             output.Add("wire_api = \"responses\"");
             output.Add("requires_openai_auth = false");
             output.Add("");
-            output.Add("[model_providers.fastagent_relay.auth]");
+            output.Add("[model_providers." + RelayProviderId + ".auth]");
             output.Add("command = \"" + EscapeToml(WindowsPowerShell.Path) + "\"");
             output.Add(
                 "args = [\"-NoProfile\", \"-NonInteractive\", \"-ExecutionPolicy\", \"Bypass\", \"-File\", \"" +
