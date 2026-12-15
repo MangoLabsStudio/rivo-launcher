@@ -43,6 +43,7 @@ enum CodexConfigPatcher {
             "name = \"FastAgent Relay\"",
             "base_url = \"\(escapeToml(baseURL))\"",
             "wire_api = \"responses\"",
+            "requires_openai_auth = false",
             "",
             "[model_providers.fastagent_relay.auth]",
             "command = \"/bin/bash\"",

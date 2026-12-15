@@ -121,6 +121,7 @@ enum SelfTest {
         )
         let text = try String(contentsOf: config, encoding: .utf8)
         try require(text.contains("base_url = \"https://api.erisedai.com/v1\""), "base url")
+        try require(text.contains("requires_openai_auth = false"), "relay does not demand openai auth")
         try require(text.contains("command = \"/bin/bash\""), "bash helper")
         try require(!text.lowercased().contains("powershell"), "no powershell")
         try require(text.contains("model = \"gpt-6.1-sol\""), "model")

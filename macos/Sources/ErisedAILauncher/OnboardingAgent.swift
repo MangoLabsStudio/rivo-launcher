@@ -184,6 +184,7 @@ enum CodexCliOnboardingAgent {
         name = "Rivo Onboarding"
         base_url = "\(CodexConfigPatcher.escapeToml(try ErisedRelayAPI.openAIBase(baseURL)))"
         wire_api = "responses"
+        requires_openai_auth = false
 
         [model_providers.erised_onboarding.auth]
         command = "/bin/bash"

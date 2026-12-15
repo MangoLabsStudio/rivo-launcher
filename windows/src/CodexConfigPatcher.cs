@@ -200,6 +200,7 @@ namespace FastAgent
             output.Add("name = \"FastAgent Relay\"");
             output.Add("base_url = \"" + EscapeToml(baseUrl) + "\"");
             output.Add("wire_api = \"responses\"");
+            output.Add("requires_openai_auth = false");
             output.Add("");
             output.Add("[model_providers.fastagent_relay.auth]");
             output.Add("command = \"" + EscapeToml(WindowsPowerShell.Path) + "\"");
